@@ -29,7 +29,7 @@ Os valores no código vieram do PHEV19 2026/27: os carros do Marco, do Breno e d
 | Item | Valor atual (PHEV19) | PHEV35 |
 |---|---|---|
 | Firmware | `0x7e0`: `3612100XEB83000 / S013A01XKN34003` (`opendbc/car/gwm/fingerprints.py`) | pendente |
-| Fingerprint CAN | 71 IDs (`fingerprints.py`) | pendente; comparar IDs e tamanhos |
+| Fingerprint CAN | dois, de 71 e 78 IDs (`fingerprints.py`): um PHEV19 difere do outro | pendente; comparar IDs e tamanhos |
 | Plataforma forçada | `launch_env.sh` exporta `FINGERPRINT=GWM_HAVAL_H6_MK4` e `SKIP_FW_QUERY=1`, porque nenhum módulo respondeu à consulta de firmware | tirar quando a consulta responder. Sem 0xB5 e 0xC7, que só o MK4 tem, o port entra em dashcam |
 | CAN IDs de controle | 0xA1, 0xB5, 0xC7, 0x120, 0x12B, 0x13B, 0x143, 0x147, 0x23D, 0x254, 0x2AB | pendente |
 | Massa | o opendbc atual não tem campo de massa; o que entra é a posição do centro de massa (`centerToFrontRatio` 0,420) | pendente |
@@ -62,12 +62,23 @@ Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 
 - **Velocidade:** com o ACC do openpilot ligado, a velocidade escolhida nele aparece no painel do carro (0x2AB, byte 22).
 - **Mãos fora do volante:** enquanto o openpilot está engatado, o aviso do carro some (0x23D, byte 19). Quem vigia o motorista é a câmera do comma.
-- **Falha da direção elétrica (EPS):** se durar mais de 1 s, vira o aviso "Steering Assist Temporarily Unavailable" e o openpilot desengata.
+- **Falha da direção elétrica (EPS):** quando ela para de seguir o pedido, o openpilot o solta por 0,3 s e pede de novo, até 3 vezes. Se não resolver em até 2,5 s, vira o aviso "Steering Assist Temporarily Unavailable" e o openpilot desengata.
+- **ACC original:** o mesmo puxão da alavanca liga o ACC da câmera. Quando o openpilot desliga, ele cancela esse ACC também, inclusive com o carro parado por ele.
 - **Freio de estacionamento:** o carro não informa, então o openpilot não sabe se está puxado.
 
 ## O que o panda confere e limita
 
-- **MK3:** CRC e contador de tudo que ele usa do carro, incluindo o freio (0x120).
-- **MK4:** no freio (0x120), no acelerador (0xB5) e na alavanca (0xC7), nem CRC nem contador são conferidos ainda. Dependem dos logs do Breno, em andamento.
-- **Freio no MK4:** solto é `BRAKE_CMD` -41 (byte 140). O panda conta a partir daí e aceita até 66 contagens.
-- **Gás e freio nunca juntos:** gás só com `BRAKE_OR_GAS_REQ` 12 e freio só com 13.
+- **CRC e contador** de tudo que ele usa do carro, incluindo as rodas traseiras. A exceção é o freio 0x120 do MK4, que não tem nenhum dos dois: por isso o panda também lê o freio no 0xB5, que tem.
+- **Freio e gás no MK4:** solto é `BRAKE_CMD` -41 e o panda aceita até 66 contagens a partir daí. Sem gás é `GAS_CMD` 0.
+- **Nunca juntos:** gás só com `BRAKE_OR_GAS_REQ` 12; freio só com 13 ou 25 (segurar parado). Desligado, só passa o quadro ocioso.
+- **Direção:** até 360°, com passo e aceleração lateral limitados pela velocidade.
+- **Marcha:** o panda não confere, como nas outras marcas. Quem exige D é o openpilot.
+
+`safetyParam`: `LONG_CONTROL` 1, `MK4` 2, `FLEX_ENGAGE` 4 (`GwmSafetyFlags`).
+
+## Limites conhecidos
+
+- **AEB:** com o ACC do openpilot habilitado, o 0x143 da câmera não chega ao carro, nem com o openpilot desligado. Se a frenagem automática de emergência usar essa mensagem, ela não funciona. Nenhum log tem um acionamento para confirmar.
+- **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) segura o comando. É o primeiro ajuste a testar no carro; Breno e nGoline usam 2° ou mais.
+- **Subida:** na arrancada o freio solta de uma vez, como no ACC original, e o carro pode recuar um pouco.
+- **Alertas silenciados no MK4:** engatar e desligar pela alavanca e "Turn Exceeds Steering Limit" aparecem na tela, sem som.

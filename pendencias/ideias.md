@@ -11,21 +11,23 @@ Ideias futuras ficam no [ROADMAP](../ROADMAP.md).
 
 ## Precisa de logs do MK4
 
-- [ ] **CRC e contador de 0x120, 0xB5 e 0xC7** (em andamento, com os logs do Breno). No 0xC7 o algoritmo é desconhecido, no 0x120 a constante do CRC muda de um frame para outro e o 0xB5 nunca foi conferido. Incluir a virada do contador (0-14) e ligar a conferência no panda e no parser.
-- [ ] **Sinais.** Conferir escalas, frequências e valores desconhecidos de pedais, marcha, regeneração, auto hold, portas, cinto, piscas e ponto cego.
-- [ ] **Mensagens inválidas.** Mensagem ausente, velha ou com CRC errado deve deixar o CAN inválido.
-- [ ] **EPS.** Rever as recusas do EPS depois do contador próprio do `STEER_CMD`.
+Os do Breno já responderam CRC, contadores, frequências, escalas e a recusa da EPS: [resumo](logs-breno-phev19.md). Falta:
+
+- [ ] **AEB.** Nenhum acionamento gravado. Descobrir por qual mensagem ele freia, porque com o ACC do openpilot habilitado o 0x143 da câmera não passa.
+- [ ] **CRC depois de atualização.** Repetir a conferência em todo carro novo: um CRC diferente impede o engate.
+- [ ] **Sinais sem uso no port.** Auto hold e freio de estacionamento.
 
 Rotas para estudo:
 
 - MK3, públicas: `756ee253ae4159bc/0000000f--e351b12a40`, `756ee253ae4159bc/0000000d--7104b6ebf0`, `075b133b6181e058/00000163--443c7a62d5`.
-- MK4: os rlogs do Breno (a chegar). Pedir também ao Marco.
+- MK4: os rlogs do Breno (fora do repositório). Pedir também ao Marco.
 
 ## Código
 
-- [ ] **Parada e arrancada.** Comparar com a `gwm-v1.0` do nGoline.
+- [ ] **Parada e arrancada.** Já seguem o ACC original e a `gwm-v1.0` do nGoline nos logs. Falta validar no carro: parada, espera, saída e subida.
+- [ ] **Direção abaixo de 30 km/h.** Testar um passo maior que 0,6° por quadro (`MK4_ANGLE_RATE_LOW`).
+- [ ] **Gás por velocidade.** O mapa é linear e o carro responde menos em alta. Medir no PHEV35 antes de ajustar.
 - [ ] **Modo Flex.** Faltam ler os gestos no carstate, o param `GwmEngageMode`, a flag do panda no `card.py`, o teste com o ACC original e, com a aprovação do Gustavo, o seletor na tela.
-- [ ] **Verificações depois das últimas mudanças.** A última rodada registrada no histórico do `gwm.h` (cobertura de 100%, MISRA e mutação) é do commit `cb594195` do opendbc, e o arquivo mudou depois. Rodar o `test.sh` completo do opendbc e o build do openpilot.
 
 O fork segue o [checklist de port da comma](https://github.com/commaai/opendbc/blob/master/docs/CAR_PORTING_CHECKLIST.md), mesmo sem PR.
 

@@ -43,19 +43,20 @@ O ajuste continua valendo depois de reiniciar. O port entra sozinho em dashcam s
 
 ## Etapa 2: só direção, com o ACC original
 
-Ligue **enable openpilot** e deixe **alpha longitudinal** desligado (Settings → developer). Essa combinação nunca foi testada em nenhum MK4. O carro também vê o gesto na alavanca, então o ACC original pode ligar junto.
+Ligue **enable openpilot** e deixe **alpha longitudinal** desligado (Settings → developer). Essa combinação nunca foi testada em nenhum MK4. O carro também vê o gesto na alavanca, então o ACC original liga junto. Quando o openpilot desliga, o ACC original tem de desligar também.
 
 Local fechado, reta, dia, pista seca, 20-30 km/h:
 
 1. Com o freio pressionado, puxe a alavanca até o fim, 10 vezes: nada pode ligar.
 2. Engate, mãos no volante, e pise no **freio**. 10 vezes.
 3. Engate e dê um **toque leve para cima**. 10 vezes. Depois, 10 com o toque até o fim.
-4. Engate e gire o volante contra o comando: ele tem de ceder. O openpilot continua engatado e volta a esterçar sozinho quando o volante estiver a menos de 30° do centro.
+4. Atrás de um carro parado, deixe o ACC original segurar o carro e dê um **toque leve para cima**: o ACC tem de apagar no painel. Esteja com o pé no freio.
+5. Engate e gire o volante contra o comando: ele tem de ceder. O openpilot continua engatado e volta a esterçar sozinho quando o volante estiver a menos de 30° do centro.
 
 Só com tudo certo: reta a 60-80 km/h sem trânsito perto e, por último, curvas abertas.
 
 - **Critério de saída:** 30 de 30 desligamentos imediatos. No rlog, `pandaStates.controlsAllowed` cai no instante do freio e o `STEER_CMD` volta para 0x1F/0x81. Sem oscilação do volante, sem recusa do EPS e sem alarme no painel.
-- **Pare se:** um desligamento falhar, algo ligar com o freio pressionado, o volante oscilar, puxar ou não ceder, aparecer "Controls Mismatch" ou falha de direção, ou o carro sair da faixa.
+- **Pare se:** um desligamento falhar, o ACC original continuar ligado depois do openpilot, algo ligar com o freio pressionado, o volante oscilar, puxar ou não ceder, aparecer "Controls Mismatch" ou falha de direção, ou o carro sair da faixa.
 
 ## Etapa 3: ACC do openpilot
 

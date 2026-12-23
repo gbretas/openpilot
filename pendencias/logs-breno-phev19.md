@@ -1,0 +1,201 @@
+# Logs do Breno (H6 MK4 PHEV19): o que confirmam e o que mudou no port
+
+**O carro é o PHEV19 2026/27. O PHEV35 não foi medido aqui.** Nenhum número abaixo vale para o PHEV35 sem conferir (seção 9).
+
+- Conjunto: 42 rotas, 764 segmentos, 12,5 h de CAN, 4,07 h de direção e 3,55 h de longitudinal do openpilot, lidos inteiros.
+- O Breno dirigiu com o fork dele. O nosso código foi medido em replay: o CAN gravado entrando no nosso CarInterface e no nosso panda.
+- `r28--13` é o segmento 13 da rota 28. Os logs não estão no repositório.
+
+## Resumo
+
+| # | Pergunta | Resposta |
+|---|---|---|
+| 1 | CRC e contador | Todos confirmados em 100% dos frames. O 0x120 não tem nem CRC nem contador. |
+| 2 | Frequência | Nada intermitente. Pior caso: 4 períodos perdidos, e o limite do CANParser é 10. |
+| 3 | Identificação | O fingerprint que havia reconhecia 0 de 32 partidas. Com o novo, 32 de 32. |
+| 4 | Replay | 29,1 M de frames, zero rejeitados, zero `canValid` falso, zero divergência entre carstate e panda. |
+| 5 | Câmera | `BRAKE_CMD` -41 sempre que ela não freia. Parada, espera e saída medidas. |
+| 6 | Escalas | `STEERING_RATE` 0,2 confirmado. `SPEED_REAL` é a velocidade que o ACC persegue. |
+| 7 | EPS | A recusa vem de salto no contador e só passa soltando o pedido. |
+| 8 | Longitudinal do fork | 95 paradas. Velocidade enviada ao painel igual à do openpilot em 100% dos frames. |
+| 9 | PHEV19 × PHEV35 | Lista de conferência na seção 9. |
+
+## O que mudou no port
+
+| Achado | Correção (opendbc) |
+|---|---|
+| CRC e contador de 0xC7, 0xB5 e das rodas traseiras (0x13B) | conferidos no panda e no parser |
+| O freio também está no 0xB5 (byte 27, bit 0) | freio = 0x120 ou 0xB5, no panda e no carstate |
+| Sem gás, a câmera manda `GAS_CMD` 0; mandávamos 192, que é gás | 0 quando não acelera |
+| O PHEV19 do Breno não era reconhecido | segundo fingerprint |
+| Na espera parada, a câmera informa estado 2 em 89% dos frames: desligar o openpilot não desligava o ACC original | o cancelamento também vale quando ela segura o carro (`BRAKE_OR_GAS_REQ` 25) |
+| A EPS nunca voltou com o pedido mantido (0 de 75) | o re-arm age em 0,4 s em qualquer caso; antes esperava 1,5 s com a roda perto do plano |
+| Comentários do DBC errados (`RATE_DIRECTION`, `SPEED_REAL`, estados 4, 17 e 24) | corrigidos |
+
+**Não mudou, porque só o carro resolve:**
+
+- **Gás linear.** Pedindo 1,0 m/s², o nosso mapa daria 1,4 a 1,6 a 15-30 km/h, 1,1 a 1,2 a 50, 0,6 a 1,0 a 80 e 0,1 a 0,8 a 110. É tendência, com viés de subida e descida. Medir no PHEV35 e então interpolar por velocidade.
+- **Limites de direção em baixa velocidade.** Com valores iguais aos nossos (0,6° por frame, 4° de folga), o pedido ficou mais de 3° à frente do enviado em 24% do tempo a 0-5 km/h e em 16% a 5-10. Com 2,5° por frame e 10° de folga abaixo de 25 km/h: 3,9% e 18,1%. São só 2 a 15 minutos por faixa.
+
+## 1. CRC e contador
+
+Todos os CRCs bateram em 100% dos frames. Poly 0x1D, primeiro byte do bloco sobre os 7 seguintes. Contadores de 0 a 14.
+
+| Mensagem | Byte do CRC: xor | Frames |
+|---|---|---|
+| 0xC7 | 0: **22** | 902.462 |
+| 0xB5 | 0: 5B, 8: 31, 16: 9E, **24: FB** (cobre 25 a 31), 32: 53, 40: 73, 48: F4 | 4.512.291 |
+| 0x13B | 0: 7F, 8: F9, 24: 0D, **40: 1A** (rodas traseiras) | 2.256.162 |
+| 0x60 | 0: F3, 8: **95**, 16: AE, 24: 3A, 32: 5F, 40: 79, 48: BF | 4.512.289 |
+| 0x147 | 0: CE, 8: **61**, 16: F5 | 2.256.072 |
+| 0xA1 | 0: 2D | 4.512.332 |
+| 0x221 | 0: **B5** | 2.256.136 |
+| 0x319 | 0: **13** | 902.443 |
+| 0x351 | 0: **E7** | 90.246 |
+| 0x12B | 8: 9B, 16: 34 | 2.255.931 |
+| 0x143 | 0: 26, 8: EF, 16: 8A, 24: 87 | 2.255.942 |
+| 0x2AB | 8: 25, 16: 40, 24: A7, 32: 69, 40: 0C, 48: 4D (este bloco sem contador) | 451.190 |
+| 0x23D | 8: 51, 16: 66, 24: 03, 32: AC | 902.378 |
+| 0x137 | 24: 70 (cobre `BRAKE_PRESSURE`) | 2.256.159 |
+
+- O byte 15 é contador válido no 0x60 e no 0x147.
+- **0x120: sem CRC e sem contador.** Só existem dois conteúdos em 2,26 M de frames: `00 02 00…` solto e `00 0A 00…` pressionado. O "xor que muda" era o CRC desses dois conteúdos.
+- 0x254: sem CRC e sem contador.
+- **Freio protegido no 0xB5**, byte 27 bit 0: 2.457 apertos, todos encontrados nas duas mensagens. O 0xB5 chega 20 ms depois (mediana; p99 de 30 a 31 ms).
+- **Frame perdido × irregularidade:** nenhuma irregularidade. São 79 buracos de 20 a 30 ms que atingem todas as mensagens juntas: 21 no início do log, 35 na troca de modo do panda e 23 no fim da rota. Nenhum no meio da condução.
+
+## 2. Frequência
+
+| Mensagem | Média (Hz) | Pior intervalo (ms) |
+|---|---|---|
+| 0x60, 0xA1, 0xB5 | 100 | 40, 40, 41 |
+| 0x120, 0x13B, 0x147, 0x221 | 50 | 50, 47, 49, 51 |
+| 0x16F, 0x103, 0x137 | 50 | 53, 51, 47 |
+| 0x12B, 0x143 (câmera) | 50 | 44, 47 |
+| 0xC7, 0x254, 0x319, 0x23D | 20 | 106, 108, 109, 99 |
+| 0x2AB, 0x2D6 | 10 | 196, 200 |
+| 0x351 | 2 | 513 |
+
+- Inclui parado, P, ligar e desligar. Nenhuma mensagem é intermitente a ponto de invalidar o CANParser (10 períodos) ou o panda (1 s).
+- Ao ligar: a câmera aparece até 340 ms depois do primeiro pacote, o cinto até 520 ms. O nosso CarInterface fica válido em no máximo 0,51 s (mediana 0,28 s).
+- O fork tem dois segmentos longos com `canValid` falso (r20 e r21). É bug do fork, que validava um contador inexistente no 0x120. O nosso port não valida.
+
+## 3. Identificação
+
+- 0xB5 (64 bytes) e 0xC7 (8 bytes) estão no bus 0 em 42 de 42 rotas. O bus 1 é vazio.
+- No bus 0 deste carro e fora do primeiro fingerprint: 0x348 e 0x461 (32 de 32 partidas); 0x1DA, 0x1ED, 0x1EE e 0x467 (10); 0x77A (11); 0x1E9 (4); 0x7BA (3).
+- No primeiro fingerprint (do carro do Marco, também PHEV19) e nunca vistos no do Breno: 0xF0 e 0x203. **Dois PHEV19 têm conjuntos diferentes.**
+- FW: nenhuma ECU respondeu e o VIN veio vazio em todas as rotas. **Os logs não permitem identificar por FW.**
+- Versões: openpilot 0.11.1, 0.11.2 e 1.0, fork do Breno da v1 à v18, comma "mici".
+
+## 4. Replay no nosso código
+
+Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
+
+| Verificação | Resultado |
+|---|---|
+| Frames nas RX checks, por modo | 29.101.879, **0 rejeitados** |
+| Passos do CarInterface | 4.406.524, **0 com `canValid` falso** (após 3 s) |
+| Ticks do panda | 44.638, 0 inválidos, 0 falhas de relé |
+| `controls_allowed` com freio pressionado | nunca, em 912.378 frames (0x120 e 0xB5) |
+| `controls_allowed` com UP | nunca, em 559 frames |
+| Freio, gás e movimento, carstate × panda | **0 diferenças** |
+
+- Liberações sem flex: 233, todas no batente da alavanca com o freio solto (6 com o carro parado). Com flex: 231 no batente e 27 ao soltar o toque leve.
+- Quedas sem flex: 127 por freio, 36 por cancelamento e 11 por UP. Nenhuma outra causa.
+- Engates no carstate: 375. O panda não recusou nenhum.
+- Marcha não dá para comparar: o panda não lê marcha.
+- **Checagem corrompida:** virando um bit nos blocos protegidos de 0xC7, 0xB5 e 0x13B, o panda e o CANParser recusam o frame. No 0x120 os dois aceitam, porque não há CRC.
+- **Transmissão** (nosso carcontroller com os pedidos gravados do fork): em todas as rotas, 1,87 M de mensagens com o openpilot engajado e **0 bloqueadas**. Desengajado, 18 bloqueadas, todas nos últimos 40 ms da rota, quando o relé volta. Depois das correções, refeito em 185 segmentos: 0 bloqueadas engajado, 1 no desligamento.
+
+## 5. O que a câmera manda (2,26 M de frames)
+
+| REQ | Significado | `BRAKE_CMD` | `GAS_CMD` |
+|---|---|---|---|
+| 4, 8 | inativo | −41 | 0 |
+| 12 | gás | −41 | 0 a 7.450 |
+| 13 | freio | −138 a −23 | 0 |
+| 25 | segurando parado | até −81 | 0 |
+| 20 | motorista no acelerador | −41 | — |
+| 17 | largando o ACC sozinha | sobe até −41 | — |
+
+- **`BRAKE_CMD` é −41 em todos os frames em que ela não freia. Confirmado.**
+- Freio: aceleração ≈ 0,0485 × `BRAKE_CMD` + 1,89 m/s² (correlação 0,954). O nosso mapa usa 0,053 por contagem, cerca de 10% de diferença.
+- O nosso limite de −107 cobre 99,93% dos frames de freio da câmera. O nosso limite de gás cobre 97,5% dos frames de gás.
+- REQ 17 apareceu 2 vezes (r15--42 e r27--22), com o longitudinal do openpilot ligado e sem ação do motorista. Causa não visível.
+
+**Parada do ACC original** (29 paradas sem freio do motorista):
+
+| Momento | `BRAKE_CMD` |
+|---|---|
+| 1 s antes de parar | −45 |
+| rodas em zero | −54 |
+| +1 s | −62 |
+| +2 s | −73 |
+| +3 s em diante | −81 |
+
+- O bit `STANDSTILL` sobe 1,10 s antes de as rodas pararem. O REQ 25 vem 0,44 s antes.
+- O nosso patamar de 40 contagens a 10 por segundo reproduz isso.
+- Saída: o freio vai de −81 a −41 em um frame, 0,8 s antes de as rodas girarem. O gás chega a 394 em 0,2 s, 1.066 em 0,5 s e 2.205 em 1 s.
+- Saída sozinha só quando a parada durou cerca de 1 s.
+
+## 6. Escalas e sinais
+
+- **`STEERING_RATE`:** 0,2 confirmado (ganho 0,989, correlação 0,976, 836 mil amostras).
+- **`SPEED_REAL`:** com ACC ligado, é o alvo. Painel 30 → 28, 50 → 47, 80 → 76, 100 → 96, em 99 a 100% dos frames de cada velocidade.
+- **`SPEED` do painel:** 0,978 × rodas + 0,52. Marca **1 com o carro parado** (455 mil frames). O carstate não usa.
+- **Portas, cinto, marcha:** porta só abre a 0 km/h; cinto 1 = solto; marcha só com os códigos esperados (P até 0 km/h, R até 5,3, D até 134).
+- **Setas:** período de 0,70 s. Batem com o lado da curva em 97%.
+- **`BRAKE_PRESSURE`:** máximo 3.087 (o DBC cita 4.184). Pé no freio: mediana 261. Segurando parado: cerca de 1.000.
+
+## 7. EPS
+
+- **`EPS_FAULT_PERMANENT` em uso:** maior sequência 0,40 s. Acima de 1 s só ao ligar o carro, parado (2,0 s). O nosso limite de 1 s não gera falso alarme andando.
+- **Recusas sem mão no volante:** 73 episódios. Em 68 de 68 com histórico completo, houve repetição ou salto do contador do STEER_CMD nos 200 ms anteriores. Nenhuma só por MAC repetido.
+- Rajadas com 6 ou mais quebras de contador: 70 de 1.059 derrubaram a EPS. Com 5 ou menos: 6 de cerca de 1.735.
+- A partir da v13 o fork usa contador próprio: 0 recusas em 1,74 h, mesmo com 2,5% de MACs repetidos ou pulados.
+- O nosso port manda um frame por frame da câmera, com contador + 1, e a câmera não perdeu contador andando. Contador próprio é reforço opcional.
+- **Recuperação:** 0 de 69 voltaram com o pedido mantido. Todas voltaram depois de soltar o pedido por pelo menos 0,3 s, em 20 a 40 ms após pedir de novo. A mais longa durou 60 s.
+
+**Erro entre comando e roda, sem mão, em graus:**
+
+| km/h | p50 | p90 | p99 |
+|---|---|---|---|
+| 0–5 | 0,2 | 0,5 | 1,7 |
+| 5–10 | 0,2 | 0,6 | 1,5 |
+| 10–25 | 0,2 | 0,5 | 1,4 |
+| 25–40 | 0,2 | 0,5 | 1,2 |
+| 40–80 | 0,2 | 0,4 | 0,8 |
+| 80–140 | 0,2 | 0,4 | 0,6 |
+
+- Atraso de 100 ms, ganho de 0,994 a 1,007. A EPS segue bem o que recebe; o que falta em baixa velocidade é o comando chegar até ela.
+- **Oscilação abaixo de 25 km/h** (inversões do comando por minuto): 148, 175, 98 e 91 nas faixas 0–5, 5–10, 10–15 e 15–25 com os limites iguais aos nossos; 9, 35, 35 e 55 com os da v11.
+
+## 8. Longitudinal do fork
+
+- **Paradas:** 95. Espera mediana de 16,6 s, máxima de 62 s, com REQ 13 e `BRAKE_CMD` −54 ou −55.
+- **Saídas:** em 78 paradas sem freio do motorista, 64 foram iniciadas pelo openpilot e 14 com o motorista no acelerador. Do primeiro gás até a roda girar: 1,22 s.
+- **O carro obedece ao openpilot com a câmera em espera:** freio e gás têm a mesma escala nos estados 2 e 3.
+- **A câmera desistiu de segurar 5 vezes**, sem freio nem cancelamento do motorista, entre 7,5 e 37 s (r24--5, r28--10, r35--7, r38--1, r41--10). Em duas o openpilot saiu normalmente; em três o motorista interveio.
+- **"`SPEED_REAL` = 0 aciona o freio de estacionamento":** não confirmado como causa suficiente. Em 3 de 6 paradas assim, o openpilot saiu normalmente.
+
+**Set speed no painel:**
+- O valor enviado no 0x2AB (byte 22) foi igual ao do openpilot em 100% dos frames. O da própria câmera foi igual em 94,2%.
+- O fork editou 75.632 de 127.586 frames do 0x2AB, com CRC certo e MAC inválido.
+- **O que o painel desenha com MAC inválido não aparece em rlog.** As mensagens de commit do fork dizem que 1 traço de distância esconde o set speed e que por isso ele manda no mínimo 2. É relato, não medição.
+
+## 9. PHEV19 × PHEV35: conferir com rotas do PHEV35
+
+1. **Identificação:** comparar com os dois fingerprints, em várias partidas: o conjunto muda de um PHEV19 para outro e, no mesmo carro, entre partidas.
+2. **CRCs:** rodar a mesma checagem nos blocos que o panda valida (0xA1, 0x13B, 0xC7, 0xB5). Um xor diferente impede o engate.
+3. **Freio:** 0x120 com só dois conteúdos e 0xB5 byte 27 bit 0 acompanhando em até 30 ms.
+4. **Força:** escala do freio, gás por velocidade, −81 na espera e tempo até a roda girar. Motorização e massa diferentes.
+5. **EPS e sinais:** recusa por contador, recuperação após 0,3 s, `RATE_DIRECTION` 0/1 ou 0/3, `SPEED_REAL` como alvo, `CRUISE_STATE_2 = 2` na espera.
+
+## O que estes logs não respondem
+
+- **AEB:** nenhum acionamento em 12,5 h, então não se sabe por qual mensagem ele freia. Com o longitudinal do openpilot ligado e inativo, o port zera qualquer pedido de freio da câmera no 0x143. Se o AEB usar o 0x143, ele não chega ao carro. **É o risco mais importante em aberto.**
+- **O nosso código dirigindo:** o replay prova leitura, segurança e formato das mensagens. Não prova conforto nem estabilidade em malha fechada.
+- **O que o motorista vê no painel** e por que a câmera larga o ACC sozinha.
+- **Identificação por FW.**
+- **Qualquer coisa sobre o PHEV35.**
