@@ -277,6 +277,10 @@ class SelfdriveD:
           if not self.gwm_flex.long:
             self.events.add(EventName.gasPressedOverride)
 
+      # until the brake module takes the ACC again, by itself
+      if self.gwm_mk4 and self.CP.openpilotLongitudinalControl and CS.carFaultedNonCritical and (self.gwm_flex is None or self.gwm_flex.long):
+        self.events.add(EventName.brakeUnavailable)
+
       # Audible alert when stock cruise was already on at startup, since openpilot will cancel it
       if not self.startup_cruise_checked:
         self.startup_cruise_checked = True

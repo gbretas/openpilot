@@ -295,6 +295,33 @@ class TestGwmFlex(OpenpilotTestCase):
     s = Selfdrived(flex=True)
     assert s.pull(FLEX_GENTLE, standstill=True, vEgo=0.) == OFF
 
+  def test_the_brake_module_refusing_the_acc(self):
+    # only the ACC waits, with an alert, and the brake and any UP still end everything
+    refused = {"carFaultedNonCritical": True}
+    for flex, op_long, gestures, on in ((False, True, (DETENT,), None), (False, False, (DETENT,), None), *((True, *engage) for engage in self.ENGAGES)):
+      acc = op_long and (on is None or on[1])
+      for off in (BRAKE, STALK_UP):
+        with self.subTest(flex=flex, op_long=op_long, gestures=gestures, off=off):
+          s = Selfdrived(flex=flex, op_long=op_long)
+          s.step()
+          for gesture in gestures:
+            s.step(**gesture)
+            s.step(DOUBLE_PULL_FRAMES // 2)
+          enabled = s.sd.enabled
+          s.step(500, **refused)
+          assert s.sd.enabled == enabled and (on is None or s.on == on)
+          events = s.sent('onroadEvents')
+          assert any(e.name == "brakeUnavailable" and e.overrideLongitudinal for e in events) == acc
+          assert (s.sent('selfdriveState').alertType == "brakeUnavailable/overrideLongitudinal") == acc
+          s.step(2)
+          assert s.sd.enabled == enabled
+          assert not any(e.name == "brakeUnavailable" for e in s.sent('onroadEvents'))
+          s.step(100, **refused)
+          assert not s.step(**refused, **off)
+          assert not s.step(200, **refused)
+          assert not s.step(500)
+          assert not s.mismatched
+
   def test_controlsd_leaves_the_rest_to_the_driver(self):
     for on in (OFF, LAT, ACC, BOTH):
       with self.subTest(on=on):
@@ -306,3 +333,9 @@ class TestGwmFlex(OpenpilotTestCase):
           controls.sm.data[service] = getattr(msg.as_reader(), service)
         CC, _ = controls.state_control()
         assert (CC.latActive, CC.longActive) == on
+        # the brake module refuses the ACC
+        msg = messaging.new_message('onroadEvents', 1)
+        msg.onroadEvents[0] = {"name": "brakeUnavailable", "overrideLongitudinal": True}
+        controls.sm.data['onroadEvents'] = msg.as_reader().onroadEvents
+        CC, _ = controls.state_control()
+        assert (CC.latActive, CC.longActive) == (on[0], False)

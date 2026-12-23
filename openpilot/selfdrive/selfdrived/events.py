@@ -924,6 +924,15 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
     ET.NO_ENTRY: NoEntryAlert("Cruise Fault: Restart the Car"),
   },
 
+  # the car takes no brake request from the ACC: openpilot goes on steering
+  EventName.brakeUnavailable: {
+    ET.OVERRIDE_LONGITUDINAL: Alert(
+      "Take Control of the Pedals",
+      "Car Is Refusing the ACC's Brake",
+      AlertStatus.critical, AlertSize.mid,
+      Priority.MID, VisualAlert.none, AudibleAlert.warningSoft, 1.),
+  },
+
   EventName.espActive: {
     ET.SOFT_DISABLE: soft_disable_alert("Electronic Stability Control Active"),
     ET.NO_ENTRY: NoEntryAlert("Electronic Stability Control Active"),

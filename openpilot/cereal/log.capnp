@@ -75,6 +75,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     driverUnresponsive2 @37;
     driverUnresponsive3 @38;
     belowSteerSpeed @39;
+    brakeUnavailable @107;
     accFaulted @41;
     sensorDataInvalid @42;
     commIssue @43;
