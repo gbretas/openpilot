@@ -32,6 +32,11 @@ class GwmVCruiseHelper(VCruiseHelper):
         steps = math.floor(steps) + 1 if button == ButtonType.accelCruise else math.ceil(steps) - 1
         self.v_cruise_kph = float(np.clip(steps * GWM_V_CRUISE_STEP, GWM_V_CRUISE_MIN, V_CRUISE_MAX))
 
+  def update_acc_added(self, CS, CC):
+    # flex engage: the detent adds the ACC to steering, at the current speed as on an engage
+    if CC.enabled and not CC.longActive and not self.gas_override and any(b.type == ButtonType.setCruise and b.pressed for b in CS.buttonEvents):
+      self.initialize_v_cruise(CS, 0)
+
   def update_gas_set_speed(self, CS, CC):
     # releasing the gas over the set speed raises it to the current speed. The carcontroller clicks the camera up to it
     if CS.gasPressed and CC.enabled:

@@ -1,4 +1,5 @@
 from openpilot.cereal import log
+from opendbc.car.gwm.values import CAR as GWM
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
@@ -93,6 +94,19 @@ class TogglesLayout(Widget):
       icon="speed_limit.png"
     )
 
+    self._gwm_engage_mode = multiple_button_item(
+      "Engage Mode",
+      "Padrão: the stalk pulled all the way turns on steering and ACC. " +
+      "Flex: a light pull turns on steering, a full one ACC, two full ones both. " +
+      "The brake or the stalk up turns everything off. Changing this setting will restart openpilot if the car is powered on.",
+      buttons=["Padrão", "Flex"],
+      button_width=255,
+      callback=self._set_gwm_engage_mode,
+      selected_index=self._params.get("GwmEngageMode", return_default=True),
+      icon="chffr_wheel.png",
+    )
+    self._gwm_engage_mode.set_visible(lambda: ui_state.CP is not None and ui_state.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4)
+
     self._toggles: dict[str, ListItem] = {}
     self._initial_cruise_speed = ListItem(
       title=lambda: tr("Initial Max Speed"),
@@ -134,6 +148,7 @@ class TogglesLayout(Widget):
       if param == "DisengageOnAccelerator":
         self._toggles["LongitudinalPersonality"] = self._long_personality_setting
         self._toggles["InitialCruiseSpeedKph"] = self._initial_cruise_speed
+        self._toggles["GwmEngageMode"] = self._gwm_engage_mode
 
     self._scroller = Scroller(list(self._toggles.values()), line_separator=True, spacing=0)
 
@@ -157,6 +172,7 @@ class TogglesLayout(Widget):
 
     if ui_state.CP is not None:
       self._long_personality_setting.action_item.set_enabled(ui_state.has_longitudinal_control)
+    self._gwm_engage_mode.action_item.set_enabled(not ui_state.engaged)
 
     # TODO: make a param control list item so we don't need to manage internal state as much here
     # refresh toggles from params to mirror external changes
@@ -181,3 +197,7 @@ class TogglesLayout(Widget):
 
   def _set_longitudinal_personality(self, button_index: int):
     self._params.put("LongitudinalPersonality", button_index, block=True)
+
+  def _set_gwm_engage_mode(self, button_index: int):
+    self._params.put("GwmEngageMode", button_index, block=True)
+    self._params.put_bool("OnroadCycleRequested", True, block=True)

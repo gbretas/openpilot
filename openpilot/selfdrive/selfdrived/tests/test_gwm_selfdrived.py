@@ -4,7 +4,7 @@ from unittest import mock
 
 from opendbc.car import gen_empty_fingerprint
 from opendbc.car.car_helpers import interfaces
-from opendbc.car.gwm.values import CAR as GWM
+from opendbc.car.gwm.values import CAR as GWM, GwmSafetyFlags
 from opendbc.car.structs import car
 from opendbc.car.toyota.values import CAR as TOYOTA
 from openpilot.cereal import log
@@ -12,7 +12,9 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.selfdrived.events import EVENTS, ET, EventName
+from openpilot.selfdrive.controls.controlsd import Controls
 from openpilot.selfdrive.selfdrived.gwm_alert_sound import SILENT_ALERT_TYPES
+from openpilot.selfdrive.selfdrived.gwm_flex import DOUBLE_PULL_FRAMES
 from openpilot.selfdrive.selfdrived.gwm_mismatch import MISMATCH_FRAMES
 from openpilot.selfdrive.selfdrived.selfdrived import SelfdriveD
 from openpilot.selfdrive.selfdrived.state import State
@@ -27,14 +29,22 @@ DETENT = {"buttonEnable": True, "buttons": (ButtonType.setCruise,)}
 BRAKE = {"brakePressed": True}
 STALK_UP = {"buttons": (ButtonType.cancel,)}
 
+# flex engage: carstate leaves buttonEnable to selfdrived
+FLEX_GENTLE = {"buttons": (ButtonType.lkas,)}
+FLEX_DETENT = {"buttons": (ButtonType.setCruise,)}
+FLEX_HELD = {"buttons": (ButtonType.resumeCruise,)}
+OFF, LAT, ACC, BOTH = (False, False), (True, False), (False, True), (True, True)
+
 
 class Selfdrived:
   """selfdrived in a healthy system, with a panda that follows the same stalk and brake and reports every 0.1 s"""
-  def __init__(self, platform=GWM.GWM_HAVAL_H6_MK4, panda_refuses=False):
+  def __init__(self, platform=GWM.GWM_HAVAL_H6_MK4, panda_refuses=False, flex=False, op_long=True):
     fingerprint = gen_empty_fingerprint()
     fingerprint[0].update({0xB5: 64, 0xC7: 8})  # not dashcam
-    self.CP = interfaces[platform].get_params(platform, fingerprint, [], True, False, False)
+    self.CP = interfaces[platform].get_params(platform, fingerprint, [], op_long, False, False)
     self.CP.pcmCruise = False
+    if flex:
+      self.CP.safetyConfigs[0].safetyParam |= GwmSafetyFlags.FLEX_ENGAGE.value
     self.sd = sd = SelfdriveD(self.CP)
     sd.initialized = True
     sd.startup_event = None
@@ -61,7 +71,7 @@ class Selfdrived:
     for _ in range(n):
       if cs.get("brakePressed") or ButtonType.cancel in buttons:
         self.panda_allowed = False
-      elif cs.get("buttonEnable"):
+      elif cs.get("buttonEnable") or ButtonType.lkas in buttons or ButtonType.setCruise in buttons:
         self.panda_allowed = not self.panda_refuses
       self.sm.frame += 1
       if self.sm.frame % PANDA_STATES_FRAMES == 0:
@@ -77,10 +87,23 @@ class Selfdrived:
       self.mismatched |= EventName.controlsMismatch in self.sd.events.names
     return self.sd.enabled
 
+  def sent(self, service):
+    return next(getattr(c.args[1], service) for c in reversed(self.pm.send.call_args_list) if c.args[0] == service)
+
   @property
   def alert(self):
-    ss = next(c.args[1].selfdriveState for c in reversed(self.pm.send.call_args_list) if c.args[0] == 'selfdriveState')
+    ss = self.sent('selfdriveState')
     return ss.alertType, ss.alertSound
+
+  def pull(self, gesture, **cs):
+    """what is on after a flex gesture: (steering, ACC)"""
+    self.step(**gesture, **cs)
+    return self.on
+
+  @property
+  def on(self):
+    flex = self.sent('gwmFlexState')
+    return (flex.lat, flex.long) if self.sd.enabled else OFF
 
 
 class TestGwmSelfdrived(OpenpilotTestCase):
@@ -127,6 +150,97 @@ class TestGwmSelfdrived(OpenpilotTestCase):
     assert s.step(**DETENT)
     assert s.step(199)
     assert not s.step(2)
+
+
+class TestGwmFlex(OpenpilotTestCase):
+  # every way to turn something on: (openpilot longitudinal, gestures 0.5 s apart, what they leave on)
+  ENGAGES = [(True, (FLEX_GENTLE,), LAT), (True, (FLEX_DETENT,), ACC), (True, (FLEX_DETENT, FLEX_DETENT), BOTH),
+             (True, (FLEX_GENTLE, FLEX_DETENT), BOTH), (True, (FLEX_DETENT, FLEX_GENTLE), LAT),
+             (True, (FLEX_DETENT, FLEX_DETENT, FLEX_GENTLE), LAT), (True, (FLEX_DETENT, FLEX_DETENT, FLEX_DETENT), BOTH),
+             (False, (FLEX_GENTLE,), LAT), (False, (FLEX_DETENT,), OFF), (False, (FLEX_DETENT, FLEX_DETENT), BOTH)]
+
+  def _engaged(self, op_long, gestures):
+    s = Selfdrived(flex=True, op_long=op_long)
+    s.step()
+    for gesture in gestures:
+      s.pull(gesture)
+      s.step(DOUBLE_PULL_FRAMES // 2)
+    return s
+
+  def test_gestures(self):
+    for op_long, gestures, on in self.ENGAGES:
+      with self.subTest(op_long=op_long, gestures=gestures):
+        s = self._engaged(op_long, gestures)
+        assert s.on == on
+        s.step(500)
+        assert s.on == on
+        assert not s.mismatched
+        # what is left to the driver shows as an override
+        assert s.sd.state_machine.state == {OFF: State.disabled, BOTH: State.enabled}.get(on, State.overriding)
+
+  def test_brake_and_stalk_up_end_everything(self):
+    for op_long, gestures, on in self.ENGAGES:
+      for off in (BRAKE, STALK_UP):
+        for state in ({}, {"standstill": True, "vEgo": 0.}, {"gasPressed": True}):
+          with self.subTest(op_long=op_long, gestures=gestures, off=off, state=state):
+            s = self._engaged(op_long, gestures)
+            s.step(100, **state)
+            assert s.on == on
+            assert not s.step(**state, **off)
+            assert not s.step(20, **state, **off)
+            assert not s.step(500, **state)
+            assert not s.mismatched
+
+  def test_brake_blocks_every_gesture(self):
+    s = Selfdrived(flex=True)
+    s.step(5, **BRAKE)
+    for gesture in (FLEX_GENTLE, FLEX_DETENT, FLEX_DETENT, FLEX_HELD):
+      assert s.pull(gesture, **BRAKE) == OFF
+    assert not s.step(100)
+
+  def test_two_slow_detents_are_only_the_acc(self):
+    s = Selfdrived(flex=True)
+    assert s.pull(FLEX_DETENT) == ACC
+    s.step(DOUBLE_PULL_FRAMES)
+    assert s.pull(FLEX_DETENT) == ACC
+
+  def test_held_detent_brings_back_what_was_on(self):
+    for op_long, gestures, on in self.ENGAGES:
+      with self.subTest(op_long=op_long, gestures=gestures):
+        s = self._engaged(op_long, gestures)
+        s.step(**BRAKE)
+        s.step(500)
+        s.pull(FLEX_DETENT)
+        s.step(80)
+        assert s.pull(FLEX_HELD) == on
+
+  def test_held_detent_drops_nothing(self):
+    s = self._engaged(True, (FLEX_GENTLE,))
+    s.step(**BRAKE)
+    s.step(500)
+    s.pull(FLEX_GENTLE)
+    assert s.pull(FLEX_DETENT) == BOTH
+    s.step(80)
+    assert s.pull(FLEX_HELD) == BOTH
+
+  def test_nothing_starts_at_a_stop(self):
+    s = Selfdrived(flex=True)
+    assert s.pull(FLEX_GENTLE, standstill=True, vEgo=0.) == OFF
+
+  def test_controlsd_leaves_the_rest_to_the_driver(self):
+    for on in (OFF, LAT, ACC, BOTH):
+      with self.subTest(on=on):
+        CP = Selfdrived(flex=True).CP
+        with mock.patch("openpilot.selfdrive.controls.controlsd.Params") as params:
+          params.return_value.get.return_value = CP.to_bytes()
+          controls = Controls()
+        for service, values in (('selfdriveState', {"enabled": True, "active": True}), ('gwmFlexState', dict(zip(("lat", "long"), on, strict=True))),
+                                ('carState', {"vEgo": 20.})):
+          msg = messaging.new_message(service)
+          setattr(msg, service, values)
+          controls.sm.data[service] = getattr(msg.as_reader(), service)
+        CC, _ = controls.state_control()
+        assert (CC.latActive, CC.longActive) == on
 
 
 class TestGwmAlertSound(OpenpilotTestCase):

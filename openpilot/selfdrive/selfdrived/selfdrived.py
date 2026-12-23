@@ -6,7 +6,7 @@ import threading
 import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log
-from opendbc.car.gwm.values import CAR as GWM
+from opendbc.car.gwm.values import CAR as GWM, flex_engage
 from opendbc.car.structs import car
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
@@ -24,6 +24,7 @@ from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
 from openpilot.selfdrive.selfdrived.gwm_alert_sound import gwm_alert_sound
+from openpilot.selfdrive.selfdrived.gwm_flex import GwmFlex
 from openpilot.selfdrive.selfdrived.gwm_mismatch import GwmMismatch
 
 from openpilot.common.version import get_build_metadata
@@ -75,7 +76,9 @@ class SelfdriveD:
     self.big_model_ready_t = 0.
 
     # Setup sockets
-    self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'])
+    self.h6_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
+    self.gwm_flex = GwmFlex(self.CP.openpilotLongitudinalControl) if self.h6_mk4 and flex_engage(self.CP) else None
+    self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'] + (['gwmFlexState'] if self.gwm_flex is not None else []))
 
     self.gps_location_service = get_gps_location_service(self.params)
     self.gps_packets = [self.gps_location_service]
@@ -136,7 +139,6 @@ class SelfdriveD:
     self.dm_uncertain_alerted = False
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
-    self.h6_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
     self.gwm_mismatch = GwmMismatch()
 
     # Determine startup event
@@ -266,6 +268,16 @@ class SelfdriveD:
 
       if self.h6_mk4:
         self.gwm_mismatch.update(self.events, self.sm['pandaStates'], self.enabled)
+      if self.gwm_flex is not None:
+        engage = self.gwm_flex.update(CS, self.enabled)
+        if engage:
+          self.events.add(EventName.buttonEnable)
+        if engage or self.enabled:
+          # what is left to the driver shows as an override
+          if not self.gwm_flex.lat:
+            self.events.add(EventName.steerOverride)
+          if not self.gwm_flex.long:
+            self.events.add(EventName.gasPressedOverride)
 
       # Audible alert when stock cruise was already on at startup, since openpilot will cancel it
       if not self.startup_cruise_checked:
@@ -543,6 +555,13 @@ class SelfdriveD:
     self.AM.process_alerts(self.sm.frame, clear_event_types)
 
   def publish_selfdriveState(self, CS):
+    if self.gwm_flex is not None:
+      # before selfdriveState, which controlsd waits for
+      flex_msg = messaging.new_message('gwmFlexState', valid=True)
+      flex_msg.gwmFlexState.lat = self.gwm_flex.lat
+      flex_msg.gwmFlexState.long = self.gwm_flex.long
+      self.pm.send('gwmFlexState', flex_msg)
+
     # selfdriveState
     ss_msg = messaging.new_message('selfdriveState')
     ss_msg.valid = True

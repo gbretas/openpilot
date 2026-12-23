@@ -96,7 +96,9 @@ _services: dict[str, tuple] = {
   "livestreamCabinEncodeData": (False, 20., None, QueueSize.MEDIUM),
   "customReservedRawData0": (True, 0.),
 
-  "gwmLatState": (True, 100., 10),  # H6 MK4 only
+  # H6 MK4 only
+  "gwmFlexState": (True, 100., 10),
+  "gwmLatState": (True, 100., 10),
 }
 SERVICE_LIST = {name: Service(*vals) for
                 idx, (name, vals) in enumerate(_services.items())}

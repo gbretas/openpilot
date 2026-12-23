@@ -13,7 +13,10 @@ $Cxx.namespace("cereal");
 struct CustomReserved0 @0x81c2f05a394cf4af {
 }
 
-struct CustomReserved1 @0xaedffd8f31e7b55d {
+# H6 MK4 flex engage: what the driver turned on, from selfdrived
+struct GwmFlexState @0xaedffd8f31e7b55d {
+  lat @0 :Bool;
+  long @1 :Bool;
 }
 
 # H6 MK4: why steering is not applied while engaged, from card

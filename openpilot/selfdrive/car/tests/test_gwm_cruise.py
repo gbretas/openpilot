@@ -167,6 +167,18 @@ class TestGwmEngage(OpenpilotTestCase):
     sim.step(95, False, False)
     assert sim.step(95, True, True) == 95
 
+  def test_acc_added_to_steering_sets_the_current_speed(self):
+    sim = _engaged_at(40)
+    sim.step(40, True, False, n=50)  # flex engage: steering only
+    assert sim.step(80, True, False, n=50) == 40
+    assert sim.step(80, True, False, buttons=[(ButtonType.setCruise, True), (ButtonType.setCruise, False)]) == 80
+    assert sim.step(80, True, True, n=50) == 80
+
+  def test_detent_on_the_gas_keeps_the_set_speed(self):
+    sim = _engaged_at(80)
+    _press_gas(sim, 60)
+    assert sim.step(60, True, False, gas=True, buttons=[(ButtonType.setCruise, True), (ButtonType.setCruise, False)]) == 80
+
   def test_set_speed_stays_after_disengaging(self):
     sim = CardSim()
     assert sim.step(0, False, False, available=False) == V_CRUISE_UNSET  # nothing set yet

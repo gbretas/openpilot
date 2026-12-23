@@ -17,7 +17,7 @@ from opendbc.car.can_definitions import CanData, CanRecvCallable, CanSendCallabl
 from opendbc.car.carlog import carlog
 from opendbc.car.fw_versions import ObdCallback
 from opendbc.car.car_helpers import get_car, interfaces
-from opendbc.car.gwm.values import CAR as GWM
+from opendbc.car.gwm.values import CAR as GWM, GwmSafetyFlags
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
@@ -104,6 +104,8 @@ class Car:
       self.CI = get_car(*self.can_callbacks, obd_callback(self.params), alpha_long_allowed, is_release, cached_params)
       self.RI = interfaces[self.CI.CP.carFingerprint].RadarInterface(self.CI.CP)
       self.CP = self.CI.CP
+      if self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4 and self.params.get("GwmEngageMode", return_default=True) == 1:
+        self.CP.safetyConfigs[-1].safetyParam |= GwmSafetyFlags.FLEX_ENGAGE.value
 
       # continue onto next fingerprinting step in pandad
       self.params.put_bool("FirmwareQueryDone", True, block=True)
@@ -188,6 +190,7 @@ class Car:
 
     self.v_cruise_helper.update_v_cruise(CS, self.sm['carControl'].enabled, self.is_metric)
     if isinstance(self.v_cruise_helper, GwmVCruiseHelper):
+      self.v_cruise_helper.update_acc_added(CS, self.sm['carControl'])
       self.v_cruise_helper.update_gas_set_speed(CS, self.sm['carControl'])
     if self.sm['carControl'].enabled and not self.CC_prev.enabled:
       # Use CarState w/ buttons from the step selfdrived enables on

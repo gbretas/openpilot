@@ -1,4 +1,5 @@
 from openpilot.cereal import log
+from opendbc.car.gwm.values import CAR as GWM
 
 from openpilot.system.ui.widgets.scroller import NavScroller
 from openpilot.selfdrive.ui.mici.widgets.button import BigParamControl, BigMultiParamToggle
@@ -21,6 +22,12 @@ class DrivingLayoutMici(NavScroller):
                                                                "Use the steering wheel distance button on supported cars.")
     self._initial_cruise_speed = InitialCruiseSpeedButton()
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
+    gwm_engage_mode = BigMultiParamToggle("engage mode", "GwmEngageMode", ["padrão", "flex"], toggle_callback=restart_needed_callback,
+                                          description="Padrão: the stalk pulled all the way turns on steering and ACC.\n" +
+                                                      "Flex: a light pull turns on steering, a full one ACC, two full ones both.\n" +
+                                                      "The brake or the stalk up turns everything off.")
+    gwm_engage_mode.set_visible(lambda: ui_state.CP is not None and ui_state.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4)
+    gwm_engage_mode.set_enabled(lambda: not ui_state.engaged)
     ldw_toggle = BigParamControl("lane departure warnings", "IsLdwEnabled",
                                  description="Warn when you drift across a detected lane line.\n" +
                                              "Only above 31 mph (50 km/h), with no turn signal.")
@@ -32,6 +39,7 @@ class DrivingLayoutMici(NavScroller):
     self._scroller.add_widgets([
       self._personality_toggle,
       self._initial_cruise_speed,
+      gwm_engage_mode,
       always_on_dm_toggle,
       ldw_toggle,
       enable_openpilot,
