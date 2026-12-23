@@ -199,5 +199,7 @@ class TogglesLayout(Widget):
     self._params.put("LongitudinalPersonality", button_index, block=True)
 
   def _set_gwm_engage_mode(self, button_index: int):
+    if button_index == self._params.get("GwmEngageMode", return_default=True):
+      return
     self._params.put("GwmEngageMode", button_index, block=True)
     self._params.put_bool("OnroadCycleRequested", True, block=True)
