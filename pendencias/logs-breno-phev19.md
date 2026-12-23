@@ -261,6 +261,26 @@ As 6 mais rápidas, todas sem o ACC do openpilot:
 
 O openpilot não segura as de 3,8 e 4,0 m/s²: o limite dele é 3,0. O que o port faz nessas curvas: [notas](../docs/HAVAL_H6_NOTES.md#curva-em-estrada).
 
+**Quem reduz melhor.** 141 curvas com entrada a 40 km/h ou mais, sem seta. Confortável = 2,5 m/s² no ponto mais fechado, já com a inclinação da pista. Em 46 a entrada estava pelo menos 3 km/h acima disso (precisavam reduzir); em 95, não. "Começou" = pelo menos 0,5 s abaixo de -0,3 m/s². Medianas:
+
+| | Começou, das 46 | Segundos antes | Faltou reduzir | Reduziu a mais | Reduziu nas 95 que não precisavam |
+|---|---|---|---|---|---|
+| Só o modelo | 31 | 5,8 | 4,8 km/h | 0 | 31 |
+| Modelo + regra da comma | 34 | 5,0 | 3,5 km/h | 0 | 31 |
+| SCC-V | 43 | 5,6 | 0 | 0,6 km/h | 70 |
+| **Modelo + regra nova** | **42** | **5,9** | **0** | **0,8 km/h** | **39** |
+
+O que o carro fez de verdade, sem carro à frente:
+
+| | Precisavam | Segundos antes | Faltou reduzir | Não precisavam | Reduziu nelas | Quanto a mais |
+|---|---|---|---|---|---|---|
+| ACC original | 6 | 4,0 | 7,8 km/h | 15 | 10 | 4,6 km/h |
+| Motorista | 12 | 6,4 | 3,2 km/h | 18 | 4 | 7,1 km/h |
+
+O ACC original chega tarde nas fechadas e reduz sem precisar nas abertas. São poucas curvas.
+
+Limite da simulação: as lógicas andam pela pista gravada, a partir da velocidade de entrada, com 0,25 s de atraso. O pedido do modelo é o gravado, feito para a velocidade que o carro tinha ali, e os modelos dos logs são mais antigos que o deste branch.
+
 ### Aceleração lateral e soltura
 
 A pergunta era se o carro solta a direção perto de 3 m/s² laterais.

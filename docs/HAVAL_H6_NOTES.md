@@ -96,7 +96,7 @@ Settings → **autospeed**, ligado por padrão. Só aparece com o ACC do openpil
 | | Ligado | Desligado |
 |---|---|---|
 | Sinal vermelho | para | **não para** |
-| Curva | reduz [um pouco](#curva-em-estrada) | **não reduz** |
+| Curva | [reduz antes](#curva-em-estrada) | **não reduz** |
 | Carro da frente e velocidade escolhida | segue | segue |
 
 - **Desligado, parado atrás de um carro:** quando ele sai, o seu sai junto, mesmo com o sinal vermelho. Sem carro à frente, acelera até 2 m/s².
@@ -106,29 +106,41 @@ No código: `H6Autospeed`, `gwmState.autospeed` e o candidato `e2e` em `longitud
 
 ## Curva em estrada
 
-**A 110-120 km/h, reduza você antes da curva.** A redução automática é pequena e tardia.
+**Ele começa a reduzir uns 6 s antes e só até a velocidade confortável (2,5 m/s² de lado).** A 110-120 km/h em curva fechada ainda não chega: reduza você.
 
-Quem reduz, só com o **autospeed** ligado:
+Quem reduz, só com o **autospeed** ligado, é o mais lento destes dois:
 
-1. **O modelo**, com a aceleração que ele pede. O limite é -3,5 m/s², mas nas 6 curvas dos logs com entrada a 100 km/h ou mais o máximo foi -0,82.
-2. **`curve_speed.py`**, da comma: se o plano do modelo passa de 2,8 m/s² de aceleração lateral nos próximos 6 s, soma até -0,5 m/s² ao pedido.
+1. **O modelo**, com a aceleração que ele pede.
+2. **`curve_speed.py`**: para cada ponto do caminho que o modelo vê, a frenagem constante que chega lá na velocidade confortável. Vai até -1,5 m/s², entra e sai a 1 m/s³ e também segura o gás na entrada. Substitui a regra da comma, que somava até -0,5 m/s² só depois de ver 2,8 m/s² nos próximos 6 s.
 
-| A 120 km/h, pista plana, em simulação | Raio 250 m | 300 m | 350 m | 400 m |
+As mesmas 46 curvas dos logs que pediam redução, com entrada a 40 km/h ou mais, em simulação:
+
+| | Começou a reduzir | Antes do ponto mais fechado | Faltou reduzir | Reduziu a mais |
+|---|---|---|---|---|
+| Regra da comma | 34 | 5,0 s | 3,5 km/h | 0 |
+| **Agora** | **42** | **5,9 s** | **0** | **0,8 km/h** |
+
+Medianas. Nas 19 acima de 80 km/h: de 10 para 16 curvas, de 2,8 para 6,5 s antes, e o que falta cai de 6,3 para 0,2 km/h. Em 51,6 min de reta acima de 60 km/h, a regra nova não freou à toa. O método e o ACC original: [logs do Breno](../pendencias/logs-breno-phev19.md#curvas-em-estrada).
+
+| A 120 km/h, pista plana, só com `curve_speed.py`, em simulação | Raio 250 m | 300 m | 350 m | 400 m |
 |---|---|---|---|---|
 | Velocidade que a direção segura (3,0 m/s²) | 99 km/h | 108 km/h | 117 km/h | 125 km/h |
-| Velocidade na entrada, só com `curve_speed.py` | 111 km/h | 111 km/h | 111 km/h | 120 km/h |
+| Entrada na curva, se o modelo visse a curva inteira | 91 km/h | 99 km/h | 107 km/h | 114 km/h |
+| Entrada na curva, com o que ele vê nos logs | **105 km/h** | **110 km/h** | 114 km/h | 119 km/h |
 
-A simulação supõe que o modelo vê a curva inteira, sem erro. Nos logs ele não vê:
+O que ele vê nos logs, e por que a 120 km/h ainda falta:
 
 | Distância até o ponto mais fechado | 200 m | 150 m | 100 m | 75 m | 50 m |
 |---|---|---|---|---|---|
 | Quanto da curva o plano mostra, entrada a 100 km/h ou mais (6 curvas) | 43% | 54% | 67% | 79% | 93% |
 | Idem, 80 a 100 km/h (cerca de 50 curvas; 21 a 200 m) | 19% | 31% | 69% | 78% | 93% |
 
+Compensar esse tanto que falta ver faz o carro começar até 1 s antes, mas reduzir até 5 km/h a mais e frear em reta. Por isso não entrou.
+
 - **Freio não falta, falta aviso.** Para fazer o raio de 250 m são 181 m a -1 m/s², ou 52 m a -3,5 (o limite do panda). A 120 km/h, 100 m passam em 3 s.
 - **Se a curva passar de 3,0 m/s²,** o openpilot não esterça mais e o carro abre. O aviso "Take Control" só vem depois de 1 s assim, e se faltar mais de 20% da curva.
 - **Carro parado à frente:** só a câmera procura; o port não lê radar. Nos logs, o mais longe que ela mediu acima de 80 km/h foi 124 m. Parar de 120 km/h a -3,5 m/s² leva 159 m, sem contar a reação: **não dá**.
-- **O que falta provar:** os logs têm só 12 s com o ACC do openpilot acima de 100 km/h, todos no PHEV19, com o autospeed desligado e um modelo mais antigo que o deste branch. Nenhum mostra esta redução funcionando.
+- **O que falta provar:** os logs têm só 12 s com o ACC do openpilot acima de 100 km/h, todos no PHEV19, com o autospeed desligado e um modelo mais antigo que o deste branch. Esta redução nunca rodou num carro.
 
 Medidas das curvas reais: [logs do Breno](../pendencias/logs-breno-phev19.md#curvas-em-estrada).
 
@@ -167,6 +179,6 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 - **ACC do openpilot (alpha longitudinal):** experimental. Além do AEB, abaixo, o carro pode recusar o freio do ACC (ver Painel e avisos), e gás e freio só foram medidos no PHEV19.
 - **AEB:** os alertas de colisão da câmera vão pelo 0x18B, que o port nunca toca. Num log, o carro freou sozinho 40 ms depois dele, com o ACC do openpilot ligado. A frenagem de emergência em força total nunca foi gravada: se ela também usar o freio do 0x143, não funciona com alpha longitudinal ligado, nem com o openpilot desengatado. Com alpha longitudinal desligado, o 0x143 passa intacto. **Conte só com o seu pé.**
 - **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) atrasa o volante. Os logs não provam que um limite maior melhora no carro: falta o [teste A/B](../pendencias/ideias.md#código).
-- **Curva a 110-120 km/h:** a redução automática é pequena e tardia ([números](#curva-em-estrada)). Reduza antes.
+- **Curva fechada a 110-120 km/h:** o modelo vê a curva tarde e a redução automática não chega ([números](#curva-em-estrada)). Reduza antes.
 - **Subida:** na arrancada o freio solta de uma vez, como no ACC original, e o carro pode recuar um pouco.
 - **Atraso na partida:** a consulta de firmware sem resposta leva uns 9 s, e só depois o carro é reconhecido.
