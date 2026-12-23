@@ -19,6 +19,7 @@ struct GwmState @0xaedffd8f31e7b55d {
   lat @0 :Bool;
   long @1 :Bool;
   followDistance @2 :UInt8;  # 1 closest to 4 farthest, as the bars on the cluster
+  autospeed @3 :Bool = true;  # the model's own speed: red lights, curves
 }
 
 struct CustomReserved2 @0xf35cc4560bbf6ec2 {

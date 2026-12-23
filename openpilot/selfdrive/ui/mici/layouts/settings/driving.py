@@ -22,6 +22,11 @@ class DrivingLayoutMici(NavScroller):
                                                                "Use the steering wheel distance button on supported cars.")
     self._initial_cruise_speed = InitialCruiseSpeedButton()
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
+    h6_autospeed = BigParamControl("autospeed", "H6Autospeed",
+                                   description="openpilot decides the speed: stops at red lights, slows for curves and traffic.\n" +
+                                               "Off: follows the set speed and the car ahead, like before 1.0.")
+    h6_autospeed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and
+                                     ui_state.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4)
     gwm_engage_mode = BigMultiParamToggle("engage mode", "GwmEngageMode", ["padrão", "flex"], toggle_callback=restart_needed_callback,
                                           description="Padrão: the stalk pulled all the way turns on steering and ACC.\n" +
                                                       "Flex: a light pull turns on steering, a full one ACC, two full ones both.\n" +
@@ -38,6 +43,7 @@ class DrivingLayoutMici(NavScroller):
 
     self._scroller.add_widgets([
       self._personality_toggle,
+      h6_autospeed,
       self._initial_cruise_speed,
       gwm_engage_mode,
       always_on_dm_toggle,
@@ -47,6 +53,7 @@ class DrivingLayoutMici(NavScroller):
 
     # Toggle lists
     self._refresh_toggles = (
+      ("H6Autospeed", h6_autospeed),
       ("IsLdwEnabled", ldw_toggle),
       ("AlwaysOnDM", always_on_dm_toggle),
       ("OpenpilotEnabledToggle", enable_openpilot),

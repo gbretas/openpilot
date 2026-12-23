@@ -53,6 +53,7 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"GsmMetered", {PERSISTENT, BOOL, "1"}},
     {"GsmRoaming", {PERSISTENT, BOOL}},
     {"GwmEngageMode", {PERSISTENT, INT, "0"}},
+    {"H6Autospeed", {PERSISTENT, BOOL, "1"}},
     {"HardwareSerial", {PERSISTENT, STRING}},
     {"HasAcceptedTerms", {PERSISTENT, STRING, "0"}},
     {"InitialCruiseSpeedKph", {PERSISTENT, INT, "40"}},

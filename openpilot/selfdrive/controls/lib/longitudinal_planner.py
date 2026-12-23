@@ -83,7 +83,10 @@ class LongitudinalPlanner:
     prev_accel_constraint = not (reset_state or sm['carState'].standstill)
 
     # H6 MK4: the wheel buttons set the distance, the personality only the reaction
-    t_follow = GWM_MK4_T_FOLLOW[sm['gwmState'].followDistance - 1] if self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4 else None
+    mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
+    t_follow = GWM_MK4_T_FOLLOW[sm['gwmState'].followDistance - 1] if mk4 else None
+    # and its autospeed can be switched off: only the set speed and the car ahead are left, as before openpilot 1.0
+    autospeed = sm['gwmState'].autospeed if mk4 else True
 
     self.mpc.set_weights(prev_accel_constraint, personality=personality)
     if self.CP.openpilotLongitudinalControl:
@@ -119,8 +122,9 @@ class LongitudinalPlanner:
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
-                  (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
-                  (output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e)]
+                  (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop)]
+    if autospeed:
+      candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
 
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
     self.output_should_stop = any(should_stop for _, _, should_stop in candidates)

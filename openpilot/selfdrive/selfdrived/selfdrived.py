@@ -77,6 +77,7 @@ class SelfdriveD:
     self.gwm_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
     self.gwm_flex = GwmFlex(self.CP.openpilotLongitudinalControl) if flex_engage(self.CP) else None
     self.gwm_follow_distance = 2  # carstate moves it to the cluster's
+    self.h6_autospeed = self.params.get("H6Autospeed", return_default=True)
     self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'] + (['gwmState'] if self.gwm_mk4 else []))
 
     self.gps_location_service = get_gps_location_service(self.params)
@@ -561,6 +562,7 @@ class SelfdriveD:
       # before selfdriveState, which controlsd waits for
       gwm_msg = messaging.new_message('gwmState', valid=True)
       gwm_msg.gwmState.followDistance = self.gwm_follow_distance
+      gwm_msg.gwmState.autospeed = self.h6_autospeed
       if self.gwm_flex is not None:
         gwm_msg.gwmState.lat = self.gwm_flex.lat
         gwm_msg.gwmState.long = self.gwm_flex.long
@@ -613,6 +615,7 @@ class SelfdriveD:
       self.is_metric = self.params.get_bool("IsMetric")
       self.is_ldw_enabled = self.params.get_bool("IsLdwEnabled")
       self.disengage_on_accelerator = self.params.get_bool("DisengageOnAccelerator")
+      self.h6_autospeed = self.params.get("H6Autospeed", return_default=True)
       personality = self.params.get("LongitudinalPersonality", return_default=True)
       if personality != self._personality_param:
         self.personality = self._personality_param = personality
