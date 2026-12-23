@@ -106,42 +106,42 @@ No código: `H6Autospeed`, `gwmState.autospeed` e o candidato `e2e` em `longitud
 
 ## Curva em estrada
 
-**Ele começa a reduzir uns 6 s antes e só até a velocidade confortável (2,5 m/s² de lado).** Se a curva for fechada demais para isso, freia mais forte, até a velocidade que a direção segura (3,0 m/s²), e avisa: **"Slow Down, Sharp Curve Ahead"**. Nada disso rodou num carro ainda.
+**Ele começa a reduzir uns 6 s antes, de leve, e nunca freia mais que -1,2 m/s² por causa da curva.** Nas mesmas curvas dos logs, o ACC original chegou a -2,6. Se isso não bastar, ele avisa **"Slow Down, Sharp Curve Ahead"** e quem freia é você. Nada disso rodou num carro ainda.
 
 Quem reduz, só com o **autospeed** ligado, é o mais lento destes três:
 
 1. **O modelo**, com a aceleração que ele pede.
-2. **O conforto:** para cada ponto do caminho que o modelo vê, a frenagem constante que chega lá a 2,5 m/s². Vai até -1,5 m/s².
-3. **A proteção, para quem se distrair:** a mesma conta com 3,0 m/s², até -3,0. De longe o modelo mostra só parte da curva (tabela abaixo), então ela conta com até 75% a mais.
+2. **O conforto:** para cada ponto do caminho que o modelo vê, a frenagem constante que chega lá a 2,7 m/s² de lado.
+3. **O limite da direção:** a mesma conta com 3,0 m/s². De longe o modelo mostra só parte da curva (tabela abaixo), então ela conta com até 75% a mais e começa antes.
 
-Os dois últimos ficam em `curve_speed.py`, entram e saem a 1 m/s³ e também seguram o gás na entrada. Substituem a regra da comma, que somava até -0,5 m/s² só depois de ver 2,8 m/s² nos próximos 6 s.
+Os dois últimos ficam em `curve_speed.py`, com o teto de -1,2, entram e saem a 1 m/s³ e também seguram o gás na entrada. Substituem a regra da comma, que somava até -0,5 m/s² só depois de ver 2,8 m/s² nos próximos 6 s.
 
-**O aviso toca em qualquer modo**, também só com a direção ligada ou com o autospeed desligado, quando faltam mais de 1,5 m/s² de freio para a curva caber nos 3,0. Nesses dois casos **o carro não freia sozinho: freie você**. Nos logs (342 min) ele teria tocado 29 vezes, 27 delas com razão.
+**O aviso toca em qualquer modo**, também só com a direção ligada ou com o autospeed desligado, quando a curva pede mais que esses -1,2 para caber nos 3,0. Nesses dois casos **o carro não freia sozinho**. Nos logs (342 min) ele teria tocado 34 vezes, 31 delas com razão.
 
 As mesmas 46 curvas dos logs que pediam redução, com entrada a 40 km/h ou mais, em simulação:
 
 | | Começou a reduzir | Antes do ponto mais fechado | Faltou reduzir | Reduziu a mais |
 |---|---|---|---|---|
 | Regra da comma | 34 | 5,0 s | 3,5 km/h | 0 |
-| **Agora** | **43** | **6,0 s** | **0** | **0,9 km/h** |
+| **Agora** | **43** | **6,0 s** | **0,3 km/h** | **0** |
 
-Medianas. Nas 19 acima de 80 km/h: de 10 para 17 curvas, de 2,8 para 7,1 s antes, e o que falta cai de 6,3 km/h para 0. Em 3 das 46 ainda passaria de 3,1 m/s²: o modelo não mostrou a curva a tempo. Em 51,6 min de reta acima de 60 km/h, 1,5 s de freada leve à toa. O método e o ACC original: [logs do Breno](../pendencias/logs-breno-phev19.md#curvas-em-estrada).
+Medianas, contra 2,5 m/s² no ponto mais fechado. Nas 19 acima de 80 km/h: de 10 para 17 curvas, de 2,8 para 7,0 s antes, e o que falta cai de 6,3 km/h para 0,5. Em 6 das 46 ainda passaria de 3,1 m/s² (com a regra da comma, 16): ali o aviso toca e você freia. Em 51,6 min de reta acima de 60 km/h, 1,5 s de freada leve à toa. O método e o ACC original: [logs do Breno](../pendencias/logs-breno-phev19.md#curvas-em-estrada).
 
 | A 120 km/h, pista plana, em simulação, com o que o modelo vê nos logs | Raio 200 m | 250 m | 300 m | 350 m |
 |---|---|---|---|---|
 | Velocidade que a direção segura (3,0 m/s²) | 88 km/h | 99 km/h | 108 km/h | 117 km/h |
-| Entrada na curva, só com o conforto | 98 km/h | 105 km/h | 110 km/h | 114 km/h |
-| **Entrada na curva, com a proteção** | **86 km/h** | **95 km/h** | **104 km/h** | **111 km/h** |
-| Se o carro não frear, o aviso toca antes da curva | 4,1 s | 3,3 s | 2,3 s | 1,5 s |
+| **Entrada na curva** | **90 km/h** | **98 km/h** | **105 km/h** | **111 km/h** |
+| Entrada com a pior visão (última linha da próxima tabela) | 103 km/h | 105 km/h | 107 km/h | 112 km/h |
+| O aviso toca antes da curva | 4,5 s | 3,7 s | 2,6 s | 1,7 s |
 
 | Distância até o ponto mais fechado | 200 m | 150 m | 100 m | 75 m | 50 m |
 |---|---|---|---|---|---|
 | Quanto da curva o plano mostra, entrada a 100 km/h ou mais (6 curvas) | 43% | 54% | 67% | 79% | 93% |
 | Idem, 80 a 100 km/h (cerca de 50 curvas; 21 a 200 m) | 19% | 31% | 69% | 78% | 93% |
 
-Com a visão da última linha, a folga acaba no raio de 200 m: entra a 88 km/h, freando a -2,9 m/s².
+Com a pior visão, os raios de 200 e 250 m passam do que a direção segura: **sem você frear, o carro abre**.
 
-- **Freio não falta.** Para fazer o raio de 250 m são 181 m a -1 m/s², ou 52 m a -3,5 (o limite do panda). A 120 km/h, 100 m passam em 3 s.
+- **O freio é contido de propósito,** para não frear mais que o ACC original. Para fazer o raio de 250 m são 150 m a -1,2 m/s². Até -3,0, a pior entrada nos 200 m cairia de 103 para 88 km/h.
 - **Se a curva passar de 3,0 m/s²,** o openpilot não esterça mais e o carro abre. O aviso "Take Control" da comma só vem depois de 1 s assim, e se faltar mais de 20% da curva.
 - **Carro parado à frente:** só a câmera procura; o port não lê radar. Nos logs, o mais longe que ela mediu acima de 80 km/h foi 124 m. Parar de 120 km/h a -3,5 m/s² leva 159 m, sem contar a reação: **não dá**.
 - **O que falta provar:** os logs têm só 12 s com o ACC do openpilot acima de 100 km/h, todos no PHEV19, com o autospeed desligado e um modelo mais antigo que o deste branch. Esta redução nunca rodou num carro.
@@ -183,6 +183,6 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 - **ACC do openpilot (alpha longitudinal):** experimental. Além do AEB, abaixo, o carro pode recusar o freio do ACC (ver Painel e avisos), e gás e freio só foram medidos no PHEV19.
 - **AEB:** os alertas de colisão da câmera vão pelo 0x18B, que o port nunca toca. Num log, o carro freou sozinho 40 ms depois dele, com o ACC do openpilot ligado. A frenagem de emergência em força total nunca foi gravada: se ela também usar o freio do 0x143, não funciona com alpha longitudinal ligado, nem com o openpilot desengatado. Com alpha longitudinal desligado, o 0x143 passa intacto. **Conte só com o seu pé.**
 - **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) atrasa o volante. Os logs não provam que um limite maior melhora no carro: falta o [teste A/B](../pendencias/ideias.md#código).
-- **Curva fechada a 110-120 km/h:** o modelo vê a curva tarde. A [proteção](#curva-em-estrada) dá conta em simulação, com pouca folga, e não vê o que o modelo não mostra. Olho na pista.
+- **Curva fechada a 110-120 km/h:** o modelo vê a curva tarde. A [redução](#curva-em-estrada) é leve e pode não bastar abaixo de 300 m de raio. Quando o aviso tocar, freie.
 - **Subida:** na arrancada o freio solta de uma vez, como no ACC original, e o carro pode recuar um pouco.
 - **Atraso na partida:** a consulta de firmware sem resposta leva uns 9 s, e só depois o carro é reconhecido.

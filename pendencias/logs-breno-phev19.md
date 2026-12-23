@@ -268,8 +268,7 @@ O openpilot não segura as de 3,8 e 4,0 m/s²: o limite dele é 3,0. O que o por
 | Só o modelo | 31 | 5,8 | 4,8 km/h | 0 | 31 |
 | Modelo + regra da comma | 34 | 5,0 | 3,5 km/h | 0 | 31 |
 | SCC-V | 43 | 5,6 | 0 | 0,6 km/h | 70 |
-| Modelo + conforto (2,5 m/s²) | 42 | 5,9 | 0 | 0,8 km/h | 39 |
-| **Modelo + conforto + proteção (3,0 m/s²)** | **43** | **6,0** | **0** | **0,9 km/h** | **43** |
+| **Modelo + a nossa regra (até -1,2 m/s²)** | **43** | **6,0** | **0,3 km/h** | **0** | **40** |
 
 O que o carro fez de verdade, sem carro à frente:
 
@@ -278,7 +277,7 @@ O que o carro fez de verdade, sem carro à frente:
 | ACC original | 6 | 4,0 | 7,8 km/h | 15 | 10 | 4,6 km/h |
 | Motorista | 12 | 6,4 | 3,2 km/h | 18 | 4 | 7,1 km/h |
 
-O ACC original chega tarde nas fechadas e reduz sem precisar nas abertas. São poucas curvas.
+O ACC original chega tarde nas fechadas e reduz sem precisar nas abertas. São poucas curvas. Freada máxima dele nessas 21: mediana -0,8 m/s², 10% delas abaixo de -1,8, a pior -2,6. Com a nossa regra, nas mesmas 21: -0,5, -1,2 e -1,2.
 
 Limite da simulação: as lógicas andam pela pista gravada, a partir da velocidade de entrada, com 0,25 s de atraso. O pedido do modelo é o gravado, feito para a velocidade que o carro tinha ali, e os modelos dos logs são mais antigos que o deste branch.
 

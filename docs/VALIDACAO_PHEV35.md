@@ -105,7 +105,7 @@ Faça as etapas 2 e 3 inteiras no **Padrão** antes. Depois troque para **Flex**
 Rodovia, de dia, tempo bom, com parada a cada hora para anotar o que aconteceu.
 
 1. Comece a 80 km/h. Suba para 100 e depois para 110-120 só depois de uma viagem sem problema em cada velocidade.
-2. **Curvas, até 100 km/h:** ele deve começar a reduzir uns 6 s antes, de leve. Se faltarem 3 s e ele não tiver começado, reduza você e anote a hora. **A 110-120 km/h, reduza você nas fechadas** até isso ter dado certo a 100. Se aparecer "Slow Down, Sharp Curve Ahead", freie e anote a hora.
+2. **Curvas, até 100 km/h:** ele deve começar a reduzir uns 6 s antes, de leve. Se faltarem 3 s e ele não tiver começado, reduza você e anote a hora. **A 110-120 km/h, reduza você nas fechadas:** a freada dele é leve e pode não bastar. Se aparecer "Slow Down, Sharp Curve Ahead", freie e anote a hora.
 3. Guarde as rotas com o **autospeed ligado** acima de 100 km/h: são as que faltam para conferir a [redução em curva](../pendencias/ideias.md#código).
 
 - **Critério de saída:** duas viagens de 1 h ou mais sem desengate inesperado, sem alerta de falha e sem precisar corrigir a direção.
