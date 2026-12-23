@@ -32,13 +32,13 @@
 | A EPS nunca voltou com o pedido mantido (0 de 75) | o re-arm age em 0,4 s em qualquer caso; antes esperava 1,5 s com a roda perto do plano |
 | O carro ignora o freio do openpilot quando a câmera larga o ACC (seção 8) | falha "Cruise Fault" depois de 0,5 s, com o carro andando e sem pressão no freio |
 | O mapa de gás entregava 1,5 vez o pedido (abaixo) | 3000 contagens em 2 m/s², em vez de 4577; o teto do panda desceu junto, de 4769 para 3192 |
+| Freio leve passa do pedido: sai -0,37 m/s² pedindo -0,24 e -0,52 pedindo -0,42. De -1 em diante sai o que se pede | tabela do Breno para pedidos leves, e freio só a partir de -0,15 (era -0,08). Nos 212 min de planos dele, as trocas entre gás e freio caem de 9,6 para 7,3 por minuto |
 | A mensagem 0x4A faltava no fingerprint (seção 3) | acrescentada |
 | Comentários do DBC errados (`RATE_DIRECTION`, `SPEED_REAL`, estados 4, 17 e 24) | corrigidos |
 
 **Não mudou, porque só o carro resolve:**
 
 - **Limites de direção em baixa velocidade.** Só a primeira versão do fork (3 rotas, 6,6 min sem mão até 45 km/h) usou os nossos 0,6° por frame e 4° de folga, e sem filtro. Dobrar o passo não mudou a oscilação. Em simulação, 1,0° com 6° reduz o atraso só em curva fechada. Falta o [teste A/B no carro](ideias.md#código).
-- **Freio.** Sai -1,02 m/s² pedindo -1,02 e -2,51 pedindo -2,56. Só passa um pouco nos toques leves: -0,37 pedindo -0,24.
 
 **Gás em alta: a tendência da primeira análise estava errada.** Ela dizia que o carro responde menos em alta. Era a subida: a câmera acelera mais nela. Descontada a inclinação da rua, a resposta é a mesma em qualquer velocidade (131 min, 38 rotas):
 
@@ -220,6 +220,12 @@ Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
 - Com o carro andando foram 26 episódios de mais de 0,5 s em 3,5 h, de até 12,5 s. Em 24 deles não havia pressão no freio; em r36--5 o openpilot pediu -3,5 m/s² e não veio nada. Nos outros 2 (r26--10 e r27--22) o carro já freava e continuou freando: ali a falha não dispara. O motorista não tinha feito nada; por que a câmera larga não aparece nos logs. No engate, ela demora até 0,25 s para sair desse estado.
 - **A câmera desistiu de segurar 5 vezes** com o carro parado, sem freio nem cancelamento do motorista, entre 7,5 e 37 s (r24--5, r28--10, r35--7, r38--1, r41--10). A pressão vai a zero e o carro continua parado, provavelmente pelo freio de estacionamento. Em duas o openpilot saiu normalmente, com a câmera de volta ao estado 2; em três o motorista interveio.
 - **"`SPEED_REAL` = 0 aciona o freio de estacionamento":** não confirmado como causa suficiente. Em 3 de 6 paradas assim, o openpilot saiu normalmente.
+
+**Distância e estilo, rotas r15 a r41 (190 min com o ACC do openpilot):**
+- **O que o Breno usa:** 1 traço (1,25 s) em 75% do tempo; em 65%, com o estilo Standard. O nosso port não permitia essa combinação: 1 traço era Aggressive, e 2, 3 e 4 eram todos 1,45 s.
+- **Espaço real com 1 traço:** mediana de 1,21 s, metade do tempo entre 0,99 e 1,40 (descontados 5 m).
+- **Os traços do painel seguem os botões** em 21 de 23 cliques com o ACC da câmera ativo, e ficam guardados entre viagens. O fork conta os cliques num parâmetro próprio, que ficou diferente do painel em 20% do tempo.
+- **Autospeed** (velocidade do modelo): desligado desde r27. Ligado, o modelo mandou em 56% do tempo. Desligado, o carro da frente mandou em 85%.
 
 **Set speed no painel:**
 - O valor enviado no 0x2AB (byte 22) foi igual ao do openpilot em 100% dos frames. O da própria câmera foi igual em 94,2%.

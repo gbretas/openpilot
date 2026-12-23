@@ -72,6 +72,22 @@ Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 
 No código: param `GwmEngageMode` (0 Padrão, 1 Flex), `mk4_stalk.py` lê os gestos, `gwm_flex.py` guarda o que está ligado e o panda confere os mesmos gestos.
 
+## Distância e estilo do ACC do openpilot
+
+São dois ajustes separados, como no fork do Breno:
+
+| Traços no painel | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Tempo até o carro da frente | 1,25 s | 1,45 s | 1,75 s | 2,1 s |
+| A 60 km/h, em simulação | 26 m | 29 m | 34 m | 40 m |
+
+- **Distância:** botões de distância do volante. O openpilot segue os traços do painel, que o carro guarda de uma viagem para outra. Com o ACC desligado, os botões não mudam nada.
+- **Estilo:** Settings → **driving personality**. Muda só a reação: Relaxed é o mais suave, Aggressive acelera e reage mais forte. Para seguir colado sem arrancada brusca: 1 traço com Standard ou Relaxed.
+- **Confira o estilo ao atualizar.** Antes, os botões do volante trocavam o estilo: quem usava 1 traço ficou com Aggressive gravado no comma.
+- Parado, fica a uns 5 m do carro da frente.
+
+No código: `distance_sync_events` (`interface.py`), `gwmState.followDistance` e `GWM_MK4_T_FOLLOW` (`longitudinal_planner.py`). `STOP_DISTANCE` e `COMFORT_BRAKE` (`long_mpc.py`) mudaram para todos os carros deste branch.
+
 ## Volante: quando o motorista assume
 
 A EPS segura o ângulo pedido e não tem limite de força, então o openpilot solta o pedido quando o motorista gira o volante (`mk4_lat_latch.py`). Ele continua engatado.

@@ -79,7 +79,7 @@ Ligue **alpha longitudinal**. O próprio openpilot avisa que isso pode desligar 
 
 1. No local da etapa 2, repita os testes de freio e de toque para cima, agora também com o ACC acelerando e freando.
 2. Sem carro à frente: manter 40, 60 e 80 km/h, subir e descer a velocidade. O painel tem de mostrar a mesma velocidade da tela do comma.
-3. Trânsito leve, distância grande: seguir um carro em velocidade constante e em reduções suaves. Se ele for parar, assuma.
+3. Trânsito leve, com 4 traços de distância: seguir um carro em velocidade constante e em reduções suaves. Se ele for parar, assuma. Depois passe por 3, 2 e 1 traço: o espaço tem de diminuir a cada um.
 4. **Para e anda só no fim**, depois da revisão de parada e arrancada (ver [pendências](../pendencias/ideias.md)).
 
 - **Critério de saída:** acelerações e frenagens previsíveis, sem trancos entre gás, regeneração e freio, velocidade real perto da pedida, nenhum "Cruise Fault". No para e anda: 20 paradas sem avançar, sem freio de estacionamento inesperado e com arrancada suave.
