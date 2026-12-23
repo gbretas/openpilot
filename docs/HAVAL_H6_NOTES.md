@@ -1,42 +1,73 @@
-# Haval H6 MK4 — notas da branch `h6-mk4`
+# Haval H6 MK4: notas do port
 
-Base: commaai/openpilot master + o port do Marco (`elmarculino/*@mk4-v1`). O submódulo `opendbc_repo` aponta para `gbretas/opendbc@h6-mk4`. Créditos em [HAVAL_H6_CREDITS.md](HAVAL_H6_CREDITS.md), pendências em [../pendencias/ideias.md](../pendencias/ideias.md) e roteiro de testes no carro em [VALIDACAO_PHEV35.md](VALIDACAO_PHEV35.md).
+Base: commaai/openpilot master + o port do Marco. O submódulo `opendbc_repo` vem de `gbretas/opendbc`. Veja também: [créditos](HAVAL_H6_CREDITS.md), [roteiro de testes no carro](VALIDACAO_PHEV35.md), [pendências](../pendencias/ideias.md) e [roadmap](../ROADMAP.md).
+
+## Branches
+
+| Branch | Uso |
+|---|---|
+| `h6-mk4` | estável, a que vai no carro |
+| `h6-mk4-dev` | testes |
+
+As duas saem do mesmo commit. O comma baixa sozinho o que for publicado na branch instalada e aplica ao reiniciar: na `h6-mk4` só entra o que pode ir para o carro.
+
+## Instalar no comma four
+
+1. Deixe o comma com Wi-Fi e energia estáveis. São mais de 1 GB de download.
+2. Se já houver um openpilot instalado: Settings → software → **uninstall openpilot**.
+3. Na tela de instalação, escolha **custom software** e digite `installer.comma.ai/gbretas/h6-mk4`.
+4. Espere sem desligar da energia. O comma baixa tudo, atualiza o sistema dele (AGNOS) se não for a versão 20.8 e compila o openpilot e o firmware do panda na primeira partida. O tempo de compilação ainda não foi medido; [outro fork](https://github.com/byu208/openpilot) que também compila no aparelho fala em 10 a 15 min, com a barra parada por alguns minutos.
+5. Confira em Settings → software: `h6-mk4` e o commit esperado.
+6. **Antes de ligar o carro**, siga o [roteiro de testes](VALIDACAO_PHEV35.md): a instalação vem com o openpilot habilitado.
+
+O ACC do openpilot depende de **alpha longitudinal**, em Settings → developer. A opção só aparece depois que o carro foi ligado uma vez com o comma conectado.
 
 ## PHEV19 (onde o port foi feito) × PHEV35 (o carro do Gustavo)
 
-Os valores no código vieram do PHEV19 2026/27 (carros do Marco, do Breno e do nGoline). Nenhum foi medido no PHEV35: firmware, fingerprint, massa e resposta da direção e do longitudinal precisam ser confirmados com rotas do Gustavo.
+Os valores no código vieram do PHEV19 2026/27: os carros do Marco, do Breno e do nGoline. O PHEV35 nunca foi testado, e tudo o que está pendente na tabela precisa das rotas dele.
 
 | Item | Valor atual (PHEV19) | PHEV35 |
 |---|---|---|
-| Fingerprint de FW | `0x7e0`: `3612100XEB83000 / S013A01XKN34003` (`opendbc/car/gwm/fingerprints.py`) | pendente |
-| Fingerprint CAN | dicionário de 73 IDs (`fingerprints.py`, dongle do Marco) | pendente; comparar IDs e tamanhos |
-| Forçar plataforma | `launch_env.sh` exporta `FINGERPRINT=GWM_HAVAL_H6_MK4` e `SKIP_FW_QUERY=1` | tirar quando o FW query responder. Sem 0xB5 e 0xC7 no barramento, que só o MK4 tem, o port entra em dashcam |
-| CAN IDs de controle | 0xA1, 0xB5, 0xC7, 0x120, 0x12B, 0x13B, 0x143, 0x147, 0x254, 0x2AB, 0x23D | pendente; confirmar no cabana |
-| Massa | `CarSpecs` sem `mass` explícito | pendente |
-| Entre-eixos / steerRatio | 2,738 m / 18,0; repetidos no `gwm.h` (`GWM_ANGLE_STEERING_PARAMS`) | pendente; os dois lugares precisam bater |
+| Firmware | `0x7e0`: `3612100XEB83000 / S013A01XKN34003` (`opendbc/car/gwm/fingerprints.py`) | pendente |
+| Fingerprint CAN | 71 IDs (`fingerprints.py`) | pendente; comparar IDs e tamanhos |
+| Plataforma forçada | `launch_env.sh` exporta `FINGERPRINT=GWM_HAVAL_H6_MK4` e `SKIP_FW_QUERY=1`, porque nenhum módulo respondeu à consulta de firmware | tirar quando a consulta responder. Sem 0xB5 e 0xC7, que só o MK4 tem, o port entra em dashcam |
+| CAN IDs de controle | 0xA1, 0xB5, 0xC7, 0x120, 0x12B, 0x13B, 0x143, 0x147, 0x23D, 0x254, 0x2AB | pendente |
+| Massa | o opendbc atual não tem campo de massa; o que entra é a posição do centro de massa (`centerToFrontRatio` 0,420) | pendente |
+| Entre-eixos / steerRatio | 2,738 m / 18,0, repetidos no `gwm.h` (`GWM_ANGLE_STEERING_PARAMS`) | pendente; os dois lugares precisam bater |
 | Limite de ângulo | 360° no panda e no `CarControllerParams` | pendente |
-| Resposta longitudinal | gás, freio e regeneração ajustados no PHEV19 | pendente |
+| Resposta da direção e do longitudinal | direção, gás, freio e regeneração ajustados no PHEV19 | pendente |
 
 ## Como capturar do PHEV35
 
-Scripts do próprio openpilot, rodados por SSH no comma (`/data/openpilot`):
+Scripts do próprio openpilot, rodados por SSH no comma, em `/data/openpilot`:
 
-1. **FW (ao vivo).** Com o carro ligado: `python3 tools/scripts/car/fw_versions.py --debug --brand gwm`. Guarde a saída inteira, mesmo se vier vazia.
-2. **CAN (ao vivo).** Com o openpilot parado e o `pandad` rodando, em modo original do carro: `python3 tools/scripts/get_fingerprint.py`. Deixe rodar por pelo menos 30 s.
-3. **CAN (de uma rota).** Alternativa: `python3 tools/scripts/fingerprint_from_route.py "<dongle>/<rota>"`.
-4. **Rotas.** Grave 20-30 min com o openpilot desligado:
-   - partida e parada em semáforo;
-   - curvas fechadas devagar;
-   - estrada a 60-100 km/h;
-   - cada gesto da alavanca, botão do volante, freio e acelerador isolado, com alguns segundos entre eles.
+1. **Firmware.** Com o carro ligado e **parado**: `python3 tools/scripts/car/fw_versions.py --debug --brand gwm`. Guarde a saída inteira, mesmo vazia. Ela traz o número do chassi (VIN): apague antes de compartilhar. Depois, desligue e ligue o carro, porque o script deixa o panda em modo de diagnóstico.
+2. **CAN ao vivo.** Com **enable openpilot** desligado: `python3 tools/scripts/get_fingerprint.py`, por pelo menos 30 s.
+3. **CAN de uma rota.** Alternativa: `python3 tools/scripts/fingerprint_from_route.py "<dongle>/<rota>"`.
+4. **Rotas.** 20 a 30 min com **enable openpilot** desligado: partida e parada em semáforo, curvas fechadas devagar, estrada a 60-100 km/h. Depois, com o carro parado em local seguro, cada gesto da alavanca, botão do volante, freio e acelerador isolado, com alguns segundos entre eles.
 5. **Compartilhar.** No comma connect, preserve a rota, libere os rlogs e mande o ID `dongle/rota`.
-6. **Análise.** Use `tools/cabana` contra o DBC `gwm_haval_h6_mk4` e `tools/plotjuggler` para ângulo, velocidade e pedais. Para rodar o fingerprint de FW de novo sobre rotas, use `tools/scripts/test_fw_query_on_routes.py`.
+
+Para analisar: `openpilot/tools/cabana` com o DBC `gwm_haval_h6_mk4_generated` e `openpilot/tools/plotjuggler`.
 
 ## Ligar e desligar
 
-**Desligar é igual em todos os modos, como no padrão da comma:** freio ou qualquer toque para cima na alavanca desliga direção e ACC. No mesmo frame do freio o panda zera `controls_allowed` e recusa qualquer comando de direção, gás ou freio. Soltar o freio não religa nada, e nenhum gesto liga com o freio pressionado.
+**Desligar é igual nos dois modos:** freio ou qualquer toque para cima na alavanca desliga direção e ACC. O panda também corta, por conta própria. Soltar o freio não religa nada, e nenhum gesto liga com o freio pressionado.
 
-Os modos de engate (param `GwmEngageMode`) só mudam como se **liga**:
+Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 
-- **Padrão** é o único ligado no código hoje. O puxão até o fim do curso liga direção + ACC.
-- **Flex** está em implementação. O toque leve liga só a direção e o puxão até o fim liga o ACC. A safety do panda (`GwmSafetyFlags.FLEX_ENGAGE`) e os testes já estão no opendbc; faltam a fiação no carstate, o param e a tela.
+- **Padrão**, o único ligado no código hoje: o puxão até o fim do curso liga direção e ACC.
+- **Flex**, incompleto: o toque leve ligaria só a direção e o puxão até o fim, direção e ACC. Só a parte do panda está pronta. O "só direção" não foi testado com o ACC original, e o seletor na tela ainda não existe: espera a aprovação do Gustavo.
+
+## Painel e avisos
+
+- **Velocidade:** com o ACC do openpilot ligado, a velocidade escolhida nele aparece no painel do carro (0x2AB, byte 22).
+- **Mãos fora do volante:** enquanto o openpilot está engatado, o aviso do carro some (0x23D, byte 19). Quem vigia o motorista é a câmera do comma.
+- **Falha da direção elétrica (EPS):** se durar mais de 1 s, vira o aviso "Steering Assist Temporarily Unavailable" e o openpilot desengata.
+- **Freio de estacionamento:** o carro não informa, então o openpilot não sabe se está puxado.
+
+## O que o panda confere e limita
+
+- **MK3:** CRC e contador de tudo que ele usa do carro, incluindo o freio (0x120).
+- **MK4:** no freio (0x120), no acelerador (0xB5) e na alavanca (0xC7), nem CRC nem contador são conferidos ainda. Dependem dos logs do Breno, em andamento.
+- **Freio no MK4:** solto é `BRAKE_CMD` -41 (byte 140). O panda conta a partir daí e aceita até 66 contagens.
+- **Gás e freio nunca juntos:** gás só com `BRAKE_OR_GAS_REQ` 12 e freio só com 13.
