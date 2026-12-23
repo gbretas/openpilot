@@ -67,6 +67,7 @@ class UIState:
         "wideRoadCameraState",
         "managerState",
         "selfdriveState",
+        "gwmState",
         "longitudinalPlan",
         "gpsLocationExternal",
         "gpsLocation",

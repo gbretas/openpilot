@@ -4,7 +4,7 @@ import raylib_nb as rl
 
 from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.structs import car
-from openpilot.cereal import log
+from openpilot.cereal import custom, log
 from openpilot.common.test import OpenpilotTestCase
 
 MK4 = car.CarParams(carFingerprint=GWM.GWM_HAVAL_H6_MK4)
@@ -15,12 +15,13 @@ class _SM(dict):
   frame = 0
 
   def __init__(self):
-    super().__init__(carState=car.CarState.new_message(), selfdriveState=log.SelfdriveState.new_message())
+    super().__init__(carState=car.CarState.new_message(), selfdriveState=log.SelfdriveState.new_message(),
+                     gwmState=custom.GwmState.new_message(followDistance=2))
     self.recv_frame = dict.fromkeys(self, 1)
 
 
 class TestHudSetSpeed(OpenpilotTestCase):
-  def _shown(self, CP, steps, alert=False, personality=None):
+  def _shown(self, CP, steps, alert=False, personality=None, follow_distance=2):
     """The texts on screen after `steps`: (set speed in kph, engaged, seconds)"""
     from openpilot.selfdrive.ui.mici.onroad import hud_renderer as hud
     from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
@@ -44,6 +45,8 @@ class TestHudSetSpeed(OpenpilotTestCase):
           sm['selfdriveState'].enabled = engaged
           if personality is not None and i == len(steps) - 1:
             sm['selfdriveState'].personality = personality
+          if i == len(steps) - 1:
+            sm['gwmState'].followDistance = follow_distance
           ui_state.status = UIStatus.ENGAGED if engaged else UIStatus.DISENGAGED
           texts.clear()
           renderer._update_state()
@@ -61,6 +64,10 @@ class TestHudSetSpeed(OpenpilotTestCase):
     relaxed = log.LongitudinalPersonality.relaxed
     assert self._shown(MK4, [(80, True, 5), (80, True, 1)], personality=relaxed) == {"relaxed", "driving personality"}
     assert self._shown(MK4, [(80, True, 5), (80, True, 5)], personality=relaxed) == {"80", "MAX"}
+
+  def test_mk4_flashes_a_new_follow_distance(self):
+    assert self._shown(MK4, [(80, True, 5), (80, True, 1)], follow_distance=4) == {"4/4", "follow distance"}
+    assert self._shown(MK4, [(80, True, 5), (80, True, 5)], follow_distance=4) == {"80", "MAX"}
 
   def test_other_cars_flash_it(self):
     for CP in (MK3, None):

@@ -38,9 +38,11 @@ class LongIndicator(Widget):
 
     live = ui_state.started and ui_state.received_since_started('selfdriveState')
     personality = ui_state.sm['selfdriveState'].personality.raw if live else ui_state.personality_param
+    follow = live and ui_state.received_since_started('gwmState')  # H6 MK4, up to 4
+    bars = ui_state.sm['gwmState'].followDistance if follow else personality + 1
     lit_alpha = 0.9 + (0.63 - 0.9) * disengaged
     for i, ((txt, y), f) in enumerate(zip(self._icons, self._lit_filters, strict=True)):
-      lit = f.update(self._has_lead if i == 0 else i <= personality + 1)
+      lit = f.update(self._has_lead if i == 0 else i <= bars)
       self._draw_centered(txt, rect, y, (0.35 + (lit_alpha - 0.35) * lit) * icons_alpha)
 
   @staticmethod

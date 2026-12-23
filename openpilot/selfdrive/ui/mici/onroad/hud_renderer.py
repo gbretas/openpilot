@@ -94,6 +94,8 @@ class HudRenderer(Widget):
     self._set_speed_changed_time: float = 0
     self._personality = ''
     self._show_personality = False
+    self._follow_distance = 0  # H6 MK4, shown as the personality
+    self._changed_texts = ('', '')
     self._always_show_set_speed = False
     self.speed: float = 0.0
     self.v_ego_cluster_seen: bool = False
@@ -148,7 +150,14 @@ class HudRenderer(Widget):
     if self._personality and personality != self._personality:
       self._set_speed_changed_time = rl.get_time()
       self._show_personality = True
+      self._changed_texts = (tr(personality), tr("driving personality"))
     self._personality = personality
+    follow_distance = sm['gwmState'].followDistance if ui_state.received_since_started("gwmState") else 0
+    if self._follow_distance and follow_distance != self._follow_distance:
+      self._set_speed_changed_time = rl.get_time()
+      self._show_personality = True
+      self._changed_texts = (f"{follow_distance}/4", tr("follow distance"))
+    self._follow_distance = follow_distance
     if not ui_state.received_since_started("carState"):
       self.is_cruise_set = False
       self.set_speed = SET_SPEED_NA
@@ -249,8 +258,8 @@ class HudRenderer(Widget):
     self._set_speed_alpha = max(alpha, personality_alpha)
 
     if personality_alpha > 1e-2:
-      _draw_text(self._font_bold, tr(self._personality), rl.Vector2(rect.x + 17, rect.y + 6), FONT_SIZES.personality, personality_alpha, rect)
-      _draw_text(self._font_semi_bold, tr("driving personality"), rl.Vector2(rect.x + 17, rect.y + 88), FONT_SIZES.max_speed, personality_alpha, rect)
+      _draw_text(self._font_bold, self._changed_texts[0], rl.Vector2(rect.x + 17, rect.y + 6), FONT_SIZES.personality, personality_alpha, rect)
+      _draw_text(self._font_semi_bold, self._changed_texts[1], rl.Vector2(rect.x + 17, rect.y + 88), FONT_SIZES.max_speed, personality_alpha, rect)
     if alpha < 1e-2:
       return
 
