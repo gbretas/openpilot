@@ -88,6 +88,21 @@ São dois ajustes separados, como no fork do Breno:
 
 No código: `distance_sync_events` (`interface.py`), `gwmState.followDistance` e `GWM_MK4_T_FOLLOW` (`longitudinal_planner.py`). `STOP_DISTANCE` e `COMFORT_BRAKE` (`long_mpc.py`) mudaram para todos os carros deste branch.
 
+## Autospeed
+
+Settings → **autospeed**, ligado por padrão. Só aparece com o ACC do openpilot e só muda com o openpilot desligado.
+
+| | Ligado | Desligado |
+|---|---|---|
+| Sinal vermelho | para | **não para** |
+| Curva | reduz | **não reduz** |
+| Carro da frente e velocidade escolhida | segue | segue |
+
+- **Desligado, parado atrás de um carro:** quando ele sai, o seu sai junto, mesmo com o sinal vermelho. Sem carro à frente, acelera até 2 m/s².
+- Funciona como no fork do Breno, que dirige com ele desligado desde a v13. O "slow for curves" (SCC-V) de lá não veio: é um ajuste separado e estava desligado em todas as rotas dele.
+
+No código: `H6Autospeed`, `gwmState.autospeed` e o candidato `e2e` em `longitudinal_planner.py`.
+
 ## Volante: quando o motorista assume
 
 A EPS segura o ângulo pedido e não tem limite de força, então o openpilot solta o pedido quando o motorista gira o volante (`mk4_lat_latch.py`). Ele continua engatado.

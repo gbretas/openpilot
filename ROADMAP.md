@@ -5,7 +5,7 @@ Itens futuros. O que falta para o port atual fica em [pendencias/ideias.md](pend
 ## 1. Parar em sinal vermelho e placa de pare
 
 - **Objetivo:** parar com confiança em semáforo vermelho e placa de pare.
-- **O que já existe:** nesta base (openpilot 1.0), parar no vermelho e sair no verde já vem ligado com o ACC do openpilot. Não há mais Experimental Mode para ligar.
+- **O que já existe:** nesta base (openpilot 1.0), parar no vermelho e sair no verde já vem ligado com o ACC do openpilot (ajuste **autospeed**). Não há mais Experimental Mode para ligar.
 - **Pré-requisitos:** longitudinal do openpilot estável e validado no PHEV35 (parada, arrancada, rampa).
 - **Abordagem:** nenhum código novo. Validar em rotas gravadas e depois em trajetos curtos.
 
