@@ -67,6 +67,8 @@ Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 - **Segurar não religa depois de uma falha:** se o openpilot desengatar no meio do puxão, solte a alavanca e puxe de novo.
 - **Onde escolher:** no comma four, Settings → driving → **engage mode**. No comma 3X, Settings → Toggles → **Engage Mode**. Só aparece no MK4, não muda com o openpilot engatado e reinicia o openpilot se o carro estiver ligado. O carro sai no Padrão.
 - **Na tela, no Flex:** com só uma das partes ligada, o openpilot aparece como quando o motorista assume: volante branco em vez de verde no comma four, borda cinza no comma 3X.
+- **Acelerar não desliga:** ao soltar o pedal, o ACC do openpilot volta sozinho, nos dois modos. Só desliga se você ligar "Disengage on Accelerator Pedal" nas configurações.
+- **Para e anda:** com o ACC do openpilot, o carro para e sai sozinho com o da frente. Se você pisar no freio, desliga tudo e não sai.
 - **Toque leve com o ACC do openpilot ligado:** desliga o ACC e deixa só a direção. Com o carro parado, não muda nada: o ACC segue segurando o freio. Para desligar parado, use o freio ou a alavanca para cima.
 - **Flex com alpha longitudinal desligado:** o ACC é o original do carro. Um puxão liga só ele, com o openpilot desligado; dois ligam também a direção. O toque leve não desliga o ACC original: use o freio ou a alavanca para cima.
 - **O Flex nunca rodou num carro com este código.** Os gestos são os do Breno, mas no fork dele o freio não desligava a direção.
