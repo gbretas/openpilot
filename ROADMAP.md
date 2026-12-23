@@ -45,4 +45,4 @@ Itens futuros. Nada aqui está implementado. Pendências do dia a dia ficam em [
 
 - **Objetivo:** propor o suporte ao MK4 na comma.
 - **Pré-requisitos:** decisão do Gustavo; checklist da comma completo; rota pública do PHEV35.
-- **Abordagem:** um PR sem os modos de engate (freio desligando tudo, como a comma exige), separado do fork.
+- **Abordagem:** um PR sem os modos de engate, separado do fork. O freio já desliga tudo, como a comma exige.

@@ -1,16 +1,16 @@
 # Haval H6 MK4 — notas da branch `h6-mk4`
 
-Base: commaai/openpilot master + o port do Marco (`elmarculino/*@mk4-v1`). O submódulo `opendbc_repo` aponta para `gbretas/opendbc@h6-mk4`. Créditos em [HAVAL_H6_CREDITS.md](HAVAL_H6_CREDITS.md) e pendências em [../pendencias/ideias.md](../pendencias/ideias.md).
+Base: commaai/openpilot master + o port do Marco (`elmarculino/*@mk4-v1`). O submódulo `opendbc_repo` aponta para `gbretas/opendbc@h6-mk4`. Créditos em [HAVAL_H6_CREDITS.md](HAVAL_H6_CREDITS.md), pendências em [../pendencias/ideias.md](../pendencias/ideias.md) e roteiro de testes no carro em [VALIDACAO_PHEV35.md](VALIDACAO_PHEV35.md).
 
 ## PHEV19 (onde o port foi feito) × PHEV35 (o carro do Gustavo)
 
-Os valores no código vieram do PHEV19. Nenhum deles foi medido no PHEV35.
+Os valores no código vieram do PHEV19 2026/27 (carros do Marco, do Breno e do nGoline). Nenhum foi medido no PHEV35: firmware, fingerprint, massa e resposta da direção e do longitudinal precisam ser confirmados com rotas do Gustavo.
 
 | Item | Valor atual (PHEV19) | PHEV35 |
 |---|---|---|
 | Fingerprint de FW | `0x7e0`: `3612100XEB83000 / S013A01XKN34003` (`opendbc/car/gwm/fingerprints.py`) | pendente |
 | Fingerprint CAN | dicionário de 73 IDs (`fingerprints.py`, dongle do Marco) | pendente; comparar IDs e tamanhos |
-| Forçar plataforma | `launch_env.sh` exporta `FINGERPRINT=GWM_HAVAL_H6_MK4` e `SKIP_FW_QUERY=1` | **risco**: liga o port em qualquer carro; tirar quando o FW query responder |
+| Forçar plataforma | `launch_env.sh` exporta `FINGERPRINT=GWM_HAVAL_H6_MK4` e `SKIP_FW_QUERY=1` | tirar quando o FW query responder. Sem 0xB5 e 0xC7 no barramento, que só o MK4 tem, o port entra em dashcam |
 | CAN IDs de controle | 0xA1, 0xB5, 0xC7, 0x120, 0x12B, 0x13B, 0x143, 0x147, 0x254, 0x2AB, 0x23D | pendente; confirmar no cabana |
 | Massa | `CarSpecs` sem `mass` explícito | pendente |
 | Entre-eixos / steerRatio | 2,738 m / 18,0; repetidos no `gwm.h` (`GWM_ANGLE_STEERING_PARAMS`) | pendente; os dois lugares precisam bater |
@@ -32,7 +32,11 @@ Scripts do próprio openpilot, rodados por SSH no comma (`/data/openpilot`):
 5. **Compartilhar.** No comma connect, preserve a rota, libere os rlogs e mande o ID `dongle/rota`.
 6. **Análise.** Use `tools/cabana` contra o DBC `gwm_haval_h6_mk4` e `tools/plotjuggler` para ângulo, velocidade e pedais. Para rodar o fingerprint de FW de novo sobre rotas, use `tools/scripts/test_fw_query_on_routes.py`.
 
-## Modos de engate (param `GwmEngageMode`): estado atual
+## Ligar e desligar
 
-- **Padrão** (Marco) é o único modo ligado no código hoje. O puxão até o detent liga direção + ACC. O freio corta o ACC e mantém a direção. Qualquer toque para cima desliga tudo.
-- **Flex** (Breno) está em implementação. A safety do panda (`GwmSafetyFlags.FLEX_ENGAGE`) e os testes já estão no opendbc. Faltam a fiação no carstate, o param e a UI. Não use até esta nota mudar.
+**Desligar é igual em todos os modos, como no padrão da comma:** freio ou qualquer toque para cima na alavanca desliga direção e ACC. No mesmo frame do freio o panda zera `controls_allowed` e recusa qualquer comando de direção, gás ou freio. Soltar o freio não religa nada, e nenhum gesto liga com o freio pressionado.
+
+Os modos de engate (param `GwmEngageMode`) só mudam como se **liga**:
+
+- **Padrão** é o único ligado no código hoje. O puxão até o fim do curso liga direção + ACC.
+- **Flex** está em implementação. O toque leve liga só a direção e o puxão até o fim liga o ACC. A safety do panda (`GwmSafetyFlags.FLEX_ENGAGE`) e os testes já estão no opendbc; faltam a fiação no carstate, o param e a tela.
