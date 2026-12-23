@@ -263,7 +263,8 @@ class SelfdriveD:
         self.events.add(EventName.pedalPressed)
 
       if self.gwm_flex is not None:
-        engage = self.gwm_flex.update(CS, self.enabled)
+        # without a new carState this is the last one, whose gestures were already taken
+        engage = CS is not self.CS_prev and self.gwm_flex.update(CS, self.enabled)
         if engage:
           self.events.add(EventName.buttonEnable)
         if engage or self.enabled:

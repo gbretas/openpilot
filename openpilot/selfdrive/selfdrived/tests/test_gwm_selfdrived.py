@@ -205,6 +205,15 @@ class TestGwmFlex(OpenpilotTestCase):
     s.step(80)
     assert s.pull(FLEX_HELD) == BOTH
 
+  def test_a_late_car_state_is_no_second_pull(self):
+    for op_long, on in ((True, ACC), (False, OFF)):
+      with self.subTest(op_long=op_long):
+        s = Selfdrived(flex=True, op_long=op_long)
+        assert s.pull(FLEX_DETENT) == on
+        with mock.patch.object(messaging, "recv_one", return_value=None):
+          s.sd.step()
+        assert s.on == on
+
   def test_nothing_starts_at_a_stop(self):
     s = Selfdrived(flex=True)
     assert s.pull(FLEX_GENTLE, standstill=True, vEgo=0.) == OFF
@@ -223,4 +232,3 @@ class TestGwmFlex(OpenpilotTestCase):
           controls.sm.data[service] = getattr(msg.as_reader(), service)
         CC, _ = controls.state_control()
         assert (CC.latActive, CC.longActive) == on
-
