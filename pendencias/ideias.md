@@ -10,3 +10,5 @@
   - MK4: pedir ao Breno e ao Marco que compartilhem rotas no comma connect com rlogs.
 - [ ] **Depuração.** Usar `pdb` attach nos testes de safety e do CAN packer (dica do Sato). Atenção a overflow nos sinais do packer, como passthrough de 64 bits e counters que viram em 15.
 - [ ] **Futuro.** Avaliar levar o port para o sunnypilot ou propor upstream na comma.
+- [ ] **Futuro: Experimental Mode** (parar em sinal vermelho/placa de pare). Exige longitudinal do openpilot estável no H6; validar no PHEV35.
+- [ ] **Futuro: reduzir em lombadas** usando dados de mapa (OSM `traffic_calming=bump/hump`). Recurso próprio do fork; avaliar o que o sunnypilot e outros forks já têm.
