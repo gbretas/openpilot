@@ -1,60 +1,59 @@
+from typing import Any, cast
+from unittest import mock
+
+from opendbc.car import gen_empty_fingerprint
+from opendbc.car.gwm.interface import CarInterface
+from opendbc.car.gwm.values import CAR
+from opendbc.car.structs import car
+from openpilot.cereal import log
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.cereal import custom, log
-from openpilot.selfdrive.car.gwm_lat_state import (
-  REASONS,
-  REASON_DRIVER_OVERRIDE,
-  REASON_EPS_NOT_OBEYING,
-  REASON_INACTIVE,
-  REASON_NONE,
-  REASON_STANDSTILL,
-  REASON_WHEEL_RETURNING,
-  GwmLatTracker,
-  lat_block_reason,
-)
-
-
-def _reason(enabled=True, lat_active=True, standstill=False, override_active=False, a_rx=1, return_wait=False):
-  return lat_block_reason(enabled=enabled, lat_active=lat_active, standstill=standstill,
-                          override_active=override_active, a_rx=a_rx, return_wait=return_wait)
+from openpilot.selfdrive.car.gwm_lat_state import GwmLatStatePublisher
 
 
 class TestGwmLatState(OpenpilotTestCase):
-  def test_reasons_match_the_log_schema(self):
-    # card assigns these strings straight into the capnp enum; a mismatch raises on the car mid-drive
-    assert list(REASONS) == [str(e) for e in custom.GwmLatState.Reason.schema.enumerants]
+  def setUp(self):
+    super().setUp()
+    self.CI = cast(Any, CarInterface(CarInterface.get_params(CAR.GWM_HAVAL_H6_MK4, gen_empty_fingerprint(), [], True, False, False)))
+    self.publisher = GwmLatStatePublisher(self.CI)
+    self.publisher.pm = self.pm = mock.Mock()
 
-  def test_reason_priority(self):
-    assert _reason() == REASON_NONE
-    assert _reason(enabled=False, override_active=True, a_rx=2) == REASON_NONE
-    assert _reason(lat_active=False, standstill=True) == REASON_STANDSTILL
-    assert _reason(lat_active=False) == REASON_INACTIVE
-    # the driver's hand explains a refusing EPS too, so it wins
-    assert _reason(override_active=True, a_rx=2) == REASON_DRIVER_OVERRIDE
-    assert _reason(a_rx=2) == REASON_EPS_NOT_OBEYING
-    assert _reason(a_rx=0) == REASON_EPS_NOT_OBEYING
-    # the carcontroller left the wheel idle on purpose: an EPS not obeying is expected then
-    assert _reason(override_active=True, return_wait=True, a_rx=2) == REASON_WHEEL_RETURNING
-    assert _reason(override_active=True, a_rx=2) == REASON_DRIVER_OVERRIDE
+  def _publish(self, a_rx=1, override=False, return_wait=False, enabled=True, lat_active=True, v_ego=10., standstill=False):
+    self.CI.CS.eps_stock_values = {} if a_rx is None else {"A_RX_STEER_REQUESTED": a_rx}
+    self.CI.CC.lat_latch.override_active = override
+    self.CI.CC.lat_latch.return_wait = return_wait
+    CS = car.CarState.new_message(vEgo=v_ego, standstill=standstill, steeringTorque=-42.5, steeringAngleDeg=10.)
+    CC = car.CarControl.new_message(enabled=enabled, latActive=lat_active)
+    CC.actuators.steeringAngleDeg = 12.5
+    self.publisher.publish(CS, CC)
+    with log.Event.from_bytes(self.pm.send.call_args.args[1].to_bytes()) as msg:
+      return msg.gwmLatState.as_builder()
 
-  def test_tracker_counts_consecutive_frames_per_reason(self):
-    t = GwmLatTracker()
-    for _ in range(3):
-      t.update(REASON_EPS_NOT_OBEYING)
-    assert t.frames == 3
-    t.update(REASON_DRIVER_OVERRIDE)  # a new reason restarts the count
-    assert (t.reason, t.frames) == (REASON_DRIVER_OVERRIDE, 1)
-    t.update(REASON_NONE)
-    assert (t.reason, t.frames) == (REASON_NONE, 0)
+  def _reason(self, **kwargs):
+    return str(self._publish(**kwargs).reason)
 
-  def test_gwm_lat_state_round_trips_through_a_log(self):
-    ev = log.Event.new_message()
-    out = ev.init('gwmLatState')
-    out.reason = REASON_EPS_NOT_OBEYING
-    out.frames = 0xFFFF
-    out.aRx = 2
-    out.driverTorque = -42.5
-    out.angleErrorDeg = 3.25
-    with log.Event.from_bytes(ev.to_bytes()) as back:
-      assert str(back.gwmLatState.reason) == REASON_EPS_NOT_OBEYING
-      assert back.gwmLatState.aRx == 2
-      assert back.gwmLatState.angleErrorDeg == 3.25
+  def test_reasons(self):
+    assert self._reason() == "none"
+    assert self._reason(a_rx=None) == "none"  # no EPS frame yet
+    assert self._reason(enabled=False, override=True, a_rx=2) == "none"
+    assert self._reason(a_rx=0) == self._reason(a_rx=2) == "epsNotObeying"
+    # the driver explains an EPS that does not obey
+    assert self._reason(override=True, a_rx=2) == "driverOverride"
+    assert self._reason(override=True, return_wait=True, a_rx=2) == "wheelReturning"
+
+  def test_lat_inactive(self):
+    assert self._reason(lat_active=False) == "inactive"
+    assert self._reason(lat_active=False, v_ego=0., standstill=True) == "standstill"
+    assert self._reason(lat_active=False, v_ego=0.2) == "standstill"  # controlsd drops latActive while still rolling
+
+  def test_frames(self):
+    assert [self._publish(a_rx=2).frames for _ in range(3)] == [1, 2, 3]
+    assert self._publish(override=True).frames == 1
+    assert self._publish().frames == 0
+
+    self._publish(a_rx=2)
+    self.publisher.frames = 0xFFFF
+    assert self._publish(a_rx=2).frames == 0xFFFF
+
+  def test_values(self):
+    gs = self._publish(a_rx=2)
+    assert (gs.aRx, gs.driverTorque, gs.angleErrorDeg) == (2, -42.5, 2.5)

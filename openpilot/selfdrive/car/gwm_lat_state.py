@@ -1,44 +1,53 @@
-"""H6 MK4: why steering is not being applied while openpilot is engaged (log only).
+"""H6 MK4: log why steering is not applied while engaged, nothing on screen tells it."""
+from typing import cast
 
-Steering can drop with nothing on screen: the carcontroller's driver-override latch hands the wheel
-back at a sustained |torque| > 130, and the EPS reports A_RX_STEER_REQUESTED != 1. A_RX != 1 alone is
-not proof the wheel stopped following (route 103 tracked within 0.6 deg with A_RX=2), so card.py
-publishes the reason together with the angle error as `gwmLatState`, for route analysis. No alert is
-raised from it until the logs show which combination really means "steering stopped".
-"""
+import openpilot.cereal.messaging as messaging
+from openpilot.cereal import custom
+from opendbc.car.structs import car
+from opendbc.car.gwm.carcontroller import CarController
+from opendbc.car.gwm.carstate import CarState
+from opendbc.car.interfaces import CarInterfaceBase
 
-# Order must match custom.capnp GwmLatState.Reason (test_gwm_lat_state pins it).
-REASON_NONE = "none"
-REASON_DRIVER_OVERRIDE = "driverOverride"
-REASON_EPS_NOT_OBEYING = "epsNotObeying"
-REASON_STANDSTILL = "standstill"
-REASON_INACTIVE = "inactive"
-REASON_WHEEL_RETURNING = "wheelReturning"
-REASONS = (REASON_NONE, REASON_DRIVER_OVERRIDE, REASON_EPS_NOT_OBEYING, REASON_STANDSTILL, REASON_INACTIVE,
-           REASON_WHEEL_RETURNING)
+Reason = custom.GwmLatState.Reason
 
 A_RX_OBEYING = 1
 
 
-def lat_block_reason(*, enabled: bool, lat_active: bool, standstill: bool, override_active: bool, a_rx: int,
-                     return_wait: bool = False) -> str:
-  if not enabled:
-    return REASON_NONE
-  if not lat_active:
-    return REASON_STANDSTILL if standstill else REASON_INACTIVE
-  # the carcontroller leaves the wheel idle (opendbc gwm/mk4_lat_latch.py), so the EPS not obeying is expected
+def lat_block_reason(CS: car.CarState, CC: car.CarControl, override_active: bool, return_wait: bool, a_rx: int) -> int:
+  if not CC.enabled:
+    return Reason.none
+  if not CC.latActive:
+    # controlsd's standstill
+    return Reason.standstill if CS.standstill or abs(CS.vEgo) <= 0.3 else Reason.inactive
+  # the EPS is not meant to obey while the carcontroller leaves the wheel to the driver
   if override_active:
-    return REASON_WHEEL_RETURNING if return_wait else REASON_DRIVER_OVERRIDE
-  if a_rx != A_RX_OBEYING:
-    return REASON_EPS_NOT_OBEYING
-  return REASON_NONE
+    return Reason.wheelReturning if return_wait else Reason.driverOverride
+  return Reason.none if a_rx == A_RX_OBEYING else Reason.epsNotObeying
 
 
-class GwmLatTracker:
-  def __init__(self) -> None:
-    self.reason = REASON_NONE
+class GwmLatStatePublisher:
+  def __init__(self, CI: CarInterfaceBase):
+    self.CS = cast(CarState, CI.CS)
+    self.CC = cast(CarController, CI.CC)
+    self.pm = messaging.PubMaster(['gwmLatState'])
+    self.reason: int = Reason.none
     self.frames = 0
 
-  def update(self, reason: str) -> None:
-    self.frames = self.frames + 1 if reason == self.reason and reason != REASON_NONE else int(reason != REASON_NONE)
+  def publish(self, CS: car.CarState, CC: car.CarControl) -> None:
+    a_rx = int(self.CS.eps_stock_values.get("A_RX_STEER_REQUESTED", A_RX_OBEYING))  # empty before the first update
+    reason = lat_block_reason(CS, CC, self.CC.override_active, self.CC.return_wait, a_rx)
+    if reason != self.reason:
+      self.frames = 0
+    if reason != Reason.none:
+      self.frames += 1
     self.reason = reason
+
+    msg = messaging.new_message('gwmLatState')
+    msg.valid = True
+    gs = msg.gwmLatState
+    gs.reason = reason
+    gs.frames = min(self.frames, 0xFFFF)
+    gs.aRx = a_rx
+    gs.driverTorque = float(CS.steeringTorque)
+    gs.angleErrorDeg = float(CC.actuators.steeringAngleDeg - CS.steeringAngleDeg)
+    self.pm.send('gwmLatState', msg)
