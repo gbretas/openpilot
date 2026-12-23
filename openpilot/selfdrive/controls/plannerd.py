@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.structs import car
 from openpilot.common.params import Params
 from openpilot.common.realtime import Priority, config_realtime_process
@@ -19,8 +20,8 @@ def main():
   ldw = LaneDepartureWarning()
   longitudinal_planner = LongitudinalPlanner(CP)
   pm = messaging.PubMaster(['longitudinalPlan', 'driverAssistance'])
-  sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters'],
-                           poll='modelV2')
+  sm = messaging.SubMaster(['carControl', 'carState', 'controlsState', 'radarState', 'modelV2', 'selfdriveState', 'vehicleParameters'] +
+                           (['gwmState'] if CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4 else []), poll='modelV2')
 
   while True:
     sm.update()

@@ -13,10 +13,12 @@ $Cxx.namespace("cereal");
 struct CustomReserved0 @0x81c2f05a394cf4af {
 }
 
-# H6 MK4 flex engage: what the driver turned on, from selfdrived
-struct GwmFlexState @0xaedffd8f31e7b55d {
+# H6 MK4, from selfdrived
+struct GwmState @0xaedffd8f31e7b55d {
+  # flex engage: what the driver turned on
   lat @0 :Bool;
   long @1 :Bool;
+  followDistance @2 :UInt8;  # 1 closest to 4 farthest, as the bars on the cluster
 }
 
 struct CustomReserved2 @0xf35cc4560bbf6ec2 {

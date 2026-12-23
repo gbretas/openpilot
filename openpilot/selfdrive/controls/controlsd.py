@@ -11,7 +11,7 @@ from openpilot.common.realtime import config_realtime_process, DT_CTRL, Priority
 from openpilot.common.swaglog import cloudlog
 
 from opendbc.car.car_helpers import interfaces
-from opendbc.car.gwm.values import flex_engage
+from opendbc.car.gwm.values import CAR as GWM, flex_engage
 from opendbc.car.vehicle_model import VehicleModel
 from openpilot.selfdrive.controls.lib.drive_helpers import clip_curvature
 from openpilot.selfdrive.controls.lib.latcontrol import LatControl
@@ -38,12 +38,13 @@ class Controls:
     cloudlog.info("controlsd got CarParams")
 
     self.CI = interfaces[self.CP.carFingerprint](self.CP)
+    self.gwm_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
     self.gwm_flex = flex_engage(self.CP)
 
     self.sm = messaging.SubMaster(['lateralDelay', 'vehicleParameters', 'lateralTorqueParameters', 'modelV2', 'selfdriveState',
                                    'extrinsicsCalibration', 'deviceMotion', 'longitudinalPlan', 'lateralManeuverPlan', 'carState', 'carOutput',
                                    'driverMonitoringState', 'onroadEvents', 'driverAssistance'] +
-                                  (['gwmFlexState'] if self.gwm_flex else []), poll='selfdriveState')
+                                  (['gwmState'] if self.gwm_mk4 else []), poll='selfdriveState')
     self.pm = messaging.PubMaster(['carControl', 'controlsState'])
 
     self.steer_limited_by_safety = False
@@ -104,8 +105,8 @@ class Controls:
                    (not standstill or self.CP.steerAtStandstill)
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
     if self.gwm_flex:
-      CC.latActive &= self.sm['gwmFlexState'].lat
-      CC.longActive &= self.sm['gwmFlexState'].long
+      CC.latActive &= self.sm['gwmState'].lat
+      CC.longActive &= self.sm['gwmState'].long
 
     actuators = CC.actuators
     actuators.longControlState = self.LoC.long_control_state
@@ -173,7 +174,7 @@ class Controls:
     hudControl.speedVisible = CC.enabled
     hudControl.lanesVisible = CC.enabled
     hudControl.leadVisible = self.sm['longitudinalPlan'].hasLead
-    hudControl.leadDistanceBars = self.sm['selfdriveState'].personality.raw + 1
+    hudControl.leadDistanceBars = self.sm['gwmState'].followDistance if self.gwm_mk4 else self.sm['selfdriveState'].personality.raw + 1
     hudControl.visualAlert = self.sm['selfdriveState'].alertHudVisual
 
     hudControl.rightLaneVisible = True

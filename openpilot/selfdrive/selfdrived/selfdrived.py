@@ -6,7 +6,7 @@ import threading
 import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log
-from opendbc.car.gwm.values import flex_engage
+from opendbc.car.gwm.values import CAR as GWM, flex_engage
 from opendbc.car.structs import car
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
@@ -74,8 +74,10 @@ class SelfdriveD:
     self.big_model_ready_t = 0.
 
     # Setup sockets
+    self.gwm_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
     self.gwm_flex = GwmFlex(self.CP.openpilotLongitudinalControl) if flex_engage(self.CP) else None
-    self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'] + (['gwmFlexState'] if self.gwm_flex is not None else []))
+    self.gwm_follow_distance = 2  # carstate moves it to the cluster's
+    self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'] + (['gwmState'] if self.gwm_mk4 else []))
 
     self.gps_location_service = get_gps_location_service(self.params)
     self.gps_packets = [self.gps_location_service]
@@ -483,7 +485,12 @@ class SelfdriveD:
         self.events.add(EventName.modeldLagging)
 
     # Decrement personality on distance button press
-    if self.CP.openpilotLongitudinalControl:
+    if self.gwm_mk4:
+      # the buttons step the follow distance alone, and the personality is left to the settings
+      released = [be.type for be in CS.buttonEvents if not be.pressed]
+      step = released.count(ButtonType.gapAdjustCruise) - released.count(ButtonType.altButton2)
+      self.gwm_follow_distance = min(max(self.gwm_follow_distance + step, 1), 4)
+    elif self.CP.openpilotLongitudinalControl:
       if any(not be.pressed and be.type == ButtonType.gapAdjustCruise for be in CS.buttonEvents):
         self.personality = (self.personality - 1) % 3
         self.params.put('LongitudinalPersonality', self.personality)
@@ -550,12 +557,14 @@ class SelfdriveD:
     self.AM.process_alerts(self.sm.frame, clear_event_types)
 
   def publish_selfdriveState(self, CS):
-    if self.gwm_flex is not None:
+    if self.gwm_mk4:
       # before selfdriveState, which controlsd waits for
-      flex_msg = messaging.new_message('gwmFlexState', valid=True)
-      flex_msg.gwmFlexState.lat = self.gwm_flex.lat
-      flex_msg.gwmFlexState.long = self.gwm_flex.long
-      self.pm.send('gwmFlexState', flex_msg)
+      gwm_msg = messaging.new_message('gwmState', valid=True)
+      gwm_msg.gwmState.followDistance = self.gwm_follow_distance
+      if self.gwm_flex is not None:
+        gwm_msg.gwmState.lat = self.gwm_flex.lat
+        gwm_msg.gwmState.long = self.gwm_flex.long
+      self.pm.send('gwmState', gwm_msg)
 
     # selfdriveState
     ss_msg = messaging.new_message('selfdriveState')

@@ -31,6 +31,14 @@ FLEX_HELD = {"buttons": (ButtonType.resumeCruise,)}
 OFF, LAT, ACC, BOTH = (False, False), (True, False), (False, True), (True, True)
 
 
+def make_controls(CP):
+  with mock.patch("openpilot.selfdrive.controls.controlsd.Params") as params:
+    params.return_value.get.return_value = CP.to_bytes()
+    controls = Controls()
+  controls.pm = cast(Any, mock.Mock())
+  return controls
+
+
 class Selfdrived:
   """selfdrived in a healthy system, with a panda that follows the same stalk and brake and reports every 0.1 s"""
   def __init__(self, panda_refuses=False, flex=False, op_long=True):
@@ -61,7 +69,7 @@ class Selfdrived:
     setattr(msg, service, kwargs)
     self.sm.data[service] = getattr(msg.as_reader(), service)
 
-  def step(self, n=1, buttons=(), **cs):
+  def step(self, n=1, buttons=(), events=(), **cs):
     for _ in range(n):
       if cs.get("brakePressed") or ButtonType.cancel in buttons:
         self.panda_allowed = False
@@ -75,7 +83,7 @@ class Selfdrived:
         self.sm.data['pandaStates'] = msg.as_reader().pandaStates
 
       CS = car.CarState(**{"canValid": True, "vEgo": 20., "gearShifter": "drive", "cruiseState": {"available": True}, **cs})
-      CS.buttonEvents = [ButtonEvent(type=t, pressed=p) for t in buttons for p in (True, False)]
+      CS.buttonEvents = [*events, *(ButtonEvent(type=t, pressed=p) for t in buttons for p in (True, False))]
       with mock.patch.object(messaging, "recv_one", return_value=SimpleNamespace(carState=CS)):
         self.sd.step()
       self.mismatched |= EventName.controlsMismatch in self.sd.events.names
@@ -91,7 +99,7 @@ class Selfdrived:
 
   @property
   def on(self):
-    flex = self.sent('gwmFlexState')
+    flex = self.sent('gwmState')
     return (flex.lat, flex.long) if self.sd.enabled else OFF
 
 
@@ -132,6 +140,34 @@ class TestGwmSelfdrived(OpenpilotTestCase):
     s.sd.state_machine.state = State.enabled
     s.step(5)
     assert s.sd.state_machine.state == State.enabled
+
+
+  def test_distance_buttons_leave_the_personality_alone(self):
+    farther, closer = ButtonType.gapAdjustCruise, ButtonType.altButton2
+    for flex in (False, True):
+      with self.subTest(flex=flex):
+        s = Selfdrived(flex=flex)
+        distances = []
+        for button in (None, farther, farther, farther, closer, closer, closer, closer, farther):
+          s.step(buttons=(button,) if button is not None else ())
+          distances.append(s.sent('gwmState').followDistance)
+          assert s.sent('selfdriveState').personality == "standard"
+        assert distances == [2, 3, 4, 4, 3, 2, 1, 1, 2]  # no wrap
+
+
+  def test_follow_distance_goes_to_the_one_on_the_cluster(self):
+    s = Selfdrived()
+    CI = interfaces[s.CP.carFingerprint](s.CP)
+    controls = make_controls(s.CP)
+    for dash in (1, 4, 3, 0, 2):  # 0: none shown, keeps the last
+      expected = dash or s.sd.gwm_follow_distance
+      CI.pcm_follow_distance = dash
+      for _ in range(100):
+        s.step(events=CI.distance_sync_events())
+        controls.sm.data['gwmState'] = s.sent('gwmState').as_reader()
+        controls.publish(*controls.state_control())
+        CI.distance_bars = controls.pm.send.call_args_list[-1].args[1].carControl.hudControl.leadDistanceBars
+      assert CI.distance_bars == s.sd.gwm_follow_distance == expected
 
 
 class TestGwmFlex(OpenpilotTestCase):
@@ -221,11 +257,8 @@ class TestGwmFlex(OpenpilotTestCase):
   def test_controlsd_leaves_the_rest_to_the_driver(self):
     for on in (OFF, LAT, ACC, BOTH):
       with self.subTest(on=on):
-        CP = Selfdrived(flex=True).CP
-        with mock.patch("openpilot.selfdrive.controls.controlsd.Params") as params:
-          params.return_value.get.return_value = CP.to_bytes()
-          controls = Controls()
-        for service, values in (('selfdriveState', {"enabled": True, "active": True}), ('gwmFlexState', dict(zip(("lat", "long"), on, strict=True))),
+        controls = make_controls(Selfdrived(flex=True).CP)
+        for service, values in (('selfdriveState', {"enabled": True, "active": True}), ('gwmState', dict(zip(("lat", "long"), on, strict=True))),
                                 ('carState', {"vEgo": 20.})):
           msg = messaging.new_message(service)
           setattr(msg, service, values)
