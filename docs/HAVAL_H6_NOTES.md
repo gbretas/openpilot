@@ -35,4 +35,4 @@ Scripts do próprio openpilot, rodados por SSH no comma (`/data/openpilot`):
 ## Modos de engate (param `GwmEngageMode`): estado atual
 
 - **Padrão** (Marco) é o único modo ligado no código hoje. O puxão até o detent liga direção + ACC. O freio corta o ACC e mantém a direção. Qualquer toque para cima desliga tudo.
-- **Flex** (Breno) está em implementação. A safety do panda e os testes estão prontos, mas ainda sem commit. Faltam a fiação no carstate, o param e a UI. Não use até esta nota mudar.
+- **Flex** (Breno) está em implementação. A safety do panda (`GwmSafetyFlags.FLEX_ENGAGE`) e os testes já estão no opendbc. Faltam a fiação no carstate, o param e a UI. Não use até esta nota mudar.
