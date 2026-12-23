@@ -1,0 +1,152 @@
+from openpilot.common.test import OpenpilotTestCase
+from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_MIN, V_CRUISE_UNSET
+from openpilot.selfdrive.car.gwm_cruise import GAS_SET_SPEED_MARGIN
+from openpilot.selfdrive.car.tests.gwm_cruise_sim import ButtonType, CardSim, make_cp
+
+UP, DOWN = ButtonType.accelCruise, ButtonType.decelCruise
+
+
+def _engaged_at(kph, **kwargs):
+  sim = CardSim(make_cp(**kwargs))
+  sim.step(kph, False, False)
+  assert sim.step(kph, True, True, n=10) == kph
+  return sim
+
+
+def _press_gas(sim, kph):
+  sim.step(kph, True, True, gas=True)  # carControl lags a frame
+  return sim.step(kph, True, False, gas=True, n=50)
+
+
+def _wheel(sim, kph, button):
+  # carstate stretches a click into a 54-frame press
+  sim.step(kph, True, True, buttons=[(button, True)])
+  sim.step(kph, True, True, n=53)
+  return sim.step(kph, True, True, buttons=[(button, False)])
+
+
+def _overlapping_up_down(sim, kph):
+  # the UP press ends on the frame the DOWN one becomes a long press
+  sim.step(kph, True, True, buttons=[(UP, True)])
+  sim.step(kph, True, True, n=3)
+  sim.step(kph, True, True, buttons=[(DOWN, True)])
+  sim.step(kph, True, True, n=49)
+  sim.step(kph, True, True, buttons=[(UP, False)])
+  return sim.step(kph, True, True, n=3)
+
+
+class TestGwmGasSetSpeed(OpenpilotTestCase):
+  def test_release_lands_on_the_camera_grid(self):
+    for v_release, v_set in ((83, 85), (88, 90), (91.4, 90), (97.4, 95), (103, 105)):
+      sim = _engaged_at(80)
+      assert _press_gas(sim, v_release) == 80
+      assert sim.step(v_release, True, False) == v_set, v_release
+      assert sim.step(v_release, True, True, n=10) == v_set, v_release
+
+  def test_small_overshoot_keeps_the_set_speed(self):
+    sim = _engaged_at(80)
+    _press_gas(sim, 80 + GAS_SET_SPEED_MARGIN)
+    assert sim.step(80 + GAS_SET_SPEED_MARGIN, True, False) == 80
+
+  def test_never_lowers_the_set_speed(self):
+    sim = _engaged_at(100)
+    _press_gas(sim, 60)
+    assert sim.step(60, True, False) == 100
+
+  def test_clipped_to_max(self):
+    sim = _engaged_at(120)
+    _press_gas(sim, 170)
+    assert sim.step(170, True, False) == V_CRUISE_MAX
+
+  def test_gas_without_openpilot_acc_does_nothing(self):
+    sim = _engaged_at(80)
+    sim.step(80, True, False, n=50)
+    sim.step(110, True, False, gas=True, n=50)
+    assert sim.step(110, True, False) == 80
+
+  def test_disengage_on_the_gas_does_nothing(self):
+    sim = _engaged_at(80)
+    _press_gas(sim, 110)
+    sim.step(110, False, False, gas=True)
+    assert sim.step(110, False, False) == 80
+
+
+class TestGwmWheel(OpenpilotTestCase):
+  def test_click_moves_to_the_next_multiple_of_5(self):
+    for start, up, down in ((60, 65, 55), (63, 65, 60)):
+      assert _wheel(_engaged_at(start), start, UP) == up
+      assert _wheel(_engaged_at(start), start, DOWN) == down
+
+  def test_steps_in_kph_with_imperial_units(self):
+    sim = CardSim(make_cp(), is_metric=False)
+    sim.step(60, False, False)
+    sim.step(60, True, True)
+    assert _wheel(sim, 60, UP) == 65
+
+  def test_limits(self):
+    sim = _engaged_at(35)
+    assert _wheel(sim, 35, DOWN) == 30
+    assert _wheel(sim, 35, DOWN) == 30
+    assert _wheel(_engaged_at(V_CRUISE_MAX), 100, UP) == V_CRUISE_MAX
+
+  def test_overlapping_clicks_both_count(self):
+    assert _overlapping_up_down(_engaged_at(60), 60) == 60
+
+  def test_click_cut_by_leaving_drive_does_not_block_later_ones(self):
+    sim = _engaged_at(60)
+    sim.step(60, True, True, buttons=[(DOWN, True)])
+    sim.step(60, False, False, n=100, available=False)  # its release is never seen
+    sim.step(60, False, False, n=48)
+    sim.step(60, True, True)
+    assert _wheel(sim, 60, UP) == 65
+
+  def test_down_on_the_gas_steps_down(self):
+    sim = _engaged_at(60)
+    sim.step(73, True, True, gas=True, buttons=[(DOWN, True)])
+    assert sim.step(73, True, False, gas=True, n=53) == 55
+
+
+class TestGwmEngage(OpenpilotTestCase):
+  def test_engages_at_30_at_least(self):
+    sim = CardSim(make_cp())
+    sim.step(14, False, False)
+    assert sim.step(14, True, True) == 30
+
+  def test_wheel_up_on_the_engage_frame_is_not_a_resume(self):
+    sim = _engaged_at(100)
+    sim.step(40, False, False, n=5)
+    sim.step(40, False, False, buttons=[(UP, True)])
+    assert sim.step(40, True, True) == 40
+
+  def test_click_in_flight_does_not_move_the_new_set_speed(self):
+    sim = CardSim(make_cp())
+    sim.step(50, True, False, n=5)
+    sim.step(50, True, False, buttons=[(DOWN, True)])
+    sim.step(50, True, False, n=10)
+    sim.step(50, True, False, buttons=[(ButtonType.setCruise, True)])
+    assert sim.step(50, True, True, n=60) == 50
+
+  def test_set_speed_stays_after_disengaging(self):
+    sim = CardSim(make_cp())
+    assert sim.step(0, False, False, available=False) == V_CRUISE_UNSET  # nothing set yet
+    sim.step(80, False, False)
+    sim.step(80, True, True)
+    assert sim.step(50, False, False, n=100) == 80
+    assert sim.step(0, False, False, n=100, available=False) == 80  # parked
+
+
+class TestOtherCars(OpenpilotTestCase):
+  def test_upstream_set_speed(self):
+    sim = _engaged_at(80, brand="toyota")
+    _press_gas(sim, 110)
+    assert sim.step(110, True, False) == 80
+    assert sim.step(110, False, False, available=False) == V_CRUISE_UNSET
+
+    sim = _engaged_at(50, brand="toyota")
+    for _ in range(10):
+      _wheel(sim, 50, DOWN)
+    assert sim.h.v_cruise_kph == V_CRUISE_MIN
+
+  def test_upstream_overlapping_clicks(self):
+    # upstream ends the frame on a long press release, so the DOWN is lost
+    assert _overlapping_up_down(_engaged_at(60, brand="toyota"), 60) == 65

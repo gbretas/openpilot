@@ -5,12 +5,13 @@
 - releasing the gas above the set speed raises it to the release speed, on the camera's 5 km/h grid
 - the set speed survives `cruiseState.available` going off out of D
 """
+import math
 import numpy as np
 
 from opendbc.car.structs import car
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_CTRL
-from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, VCruiseHelper
+from openpilot.selfdrive.car.cruise import CRUISE_LONG_PRESS, V_CRUISE_MAX, VCruiseHelper
 from openpilot.selfdrive.selfdrived.mads_h6 import uses_h6_mads
 
 ButtonType = car.CarState.ButtonEvent.Type
@@ -21,19 +22,15 @@ ButtonType = car.CarState.ButtonEvent.Type
 LONG_ENGAGE_WINDOW = int(0.5 / DT_CTRL)
 # Releasing the gas at least this much above the set speed makes the release speed the new set speed.
 GAS_SET_SPEED_MARGIN = 2  # kph
-GAS_SET_SPEED_STEP = 5  # kph, the GWM camera's set-speed grid
+GWM_V_CRUISE_STEP = 5  # kph, the GWM camera's set-speed grid
 # The camera (whose set speed the cluster shows) never goes under 30 km/h. Engaging under ~30 km/h set 20 here
 # while the cluster showed 30, and every wheel step after kept the 10 km/h gap (routes 1f7/1f9).
 GWM_V_CRUISE_MIN = 30
 
 
 class GwmVCruiseHelper(VCruiseHelper):
-  # the wheel DOWN is the camera's -5 step even on the gas: jumping to vEgo split them (Neon S3)
-  clip_set_speed_to_v_ego_on_gas = False
-
   def __init__(self, CP):
     super().__init__(CP)
-    self.v_cruise_min = GWM_V_CRUISE_MIN
     self.set_press_frames = 0
     self.gas_override = False
 
@@ -59,12 +56,18 @@ class GwmVCruiseHelper(VCruiseHelper):
     return (enabled and not enabled_prev) or long_engage
 
   def update_v_cruise(self, CS, enabled, is_metric):
-    kph, cluster = self.v_cruise_kph, self.v_cruise_cluster_kph
-    super().update_v_cruise(CS, enabled, is_metric)
-    # `available` follows the gear (carstate): out of D and back (D -> N -> D) keeps the set speed instead of
-    # publishing 255 until the next initialize
-    if not CS.cruiseState.available:
-      self.v_cruise_kph, self.v_cruise_cluster_kph = kph, cluster
+    # available follows the gear: keep the set speed out of D, where upstream unsets it
+    if CS.cruiseState.available:
+      super().update_v_cruise(CS, enabled, is_metric)
+
+  def _update_v_cruise_non_pcm(self, CS, enabled, is_metric):
+    # carstate turns every wheel click into a long press, and an UP and a DOWN can overlap. The camera steps in km/h
+    # whatever the unit on the comma screen
+    for button, timer in self.button_timers.items():
+      if enabled and timer and timer % CRUISE_LONG_PRESS == 0 and self.button_change_states[button]["enabled"]:
+        steps = self.v_cruise_kph / GWM_V_CRUISE_STEP
+        steps = math.floor(steps) + 1 if button == ButtonType.accelCruise else math.ceil(steps) - 1
+        self.v_cruise_kph = float(np.clip(steps * GWM_V_CRUISE_STEP, GWM_V_CRUISE_MIN, V_CRUISE_MAX))
 
   def update_gas_set_speed(self, CS, enabled: bool, long_active: bool, long_active_prev: bool) -> None:
     """Set the max speed with the gas pedal: release it above the set speed and that speed becomes the
@@ -82,16 +85,16 @@ class GwmVCruiseHelper(VCruiseHelper):
       v_release = round(CS.vEgo * CV.MS_TO_KPH)
       # the cluster shows the camera's set speed, which only moves in 5 km/h clicks (the carcontroller clicks it up to
       # ours), so land on the camera's grid: nearest multiple of 5
-      v_set = int(v_release / GAS_SET_SPEED_STEP + 0.5) * GAS_SET_SPEED_STEP
+      v_set = int(v_release / GWM_V_CRUISE_STEP + 0.5) * GWM_V_CRUISE_STEP
       if self.v_cruise_initialized and v_release > self.v_cruise_kph + GAS_SET_SPEED_MARGIN and v_set > self.v_cruise_kph:
-        self.v_cruise_kph = float(np.clip(v_set, self.v_cruise_min, V_CRUISE_MAX))
+        self.v_cruise_kph = float(np.clip(v_set, GWM_V_CRUISE_MIN, V_CRUISE_MAX))
         self.v_cruise_cluster_kph = self.v_cruise_kph
 
   def initialize_v_cruise(self, CS, initial_speed: int) -> None:
     """The current speed with the camera's 30 km/h floor, never `initial_speed` (InitialCruiseSpeedKph): the camera
     engages at the current speed, and a higher openpilot set speed would split the cluster from openpilot. GWM engages
     only on the detent (setCruise), so a wheel UP in the engage frame is no resume either (Neon S2)."""
-    self.v_cruise_kph = int(round(np.clip(CS.vEgo * CV.MS_TO_KPH, self.v_cruise_min, V_CRUISE_MAX)))
+    self.v_cruise_kph = int(round(np.clip(CS.vEgo * CV.MS_TO_KPH, GWM_V_CRUISE_MIN, V_CRUISE_MAX)))
     # a wheel step still in flight (lat-only scroll right before the detent) must not move the fresh set speed: the
     # camera engages at the current speed and never sees it (Neon S2)
     for state in self.button_change_states.values():
