@@ -13,7 +13,7 @@
 | 1 | CRC e contador | Todos confirmados em 100% dos frames. O 0x120 não tem nem CRC nem contador. |
 | 2 | Frequência | Nada intermitente. Pior caso: 4 períodos perdidos, e o limite do CANParser é 10. |
 | 3 | Identificação | O fingerprint que havia reconhecia 0 de 32 partidas. Com o novo, 32 de 32. |
-| 4 | Replay | 29,1 M de frames, zero rejeitados, zero `canValid` falso, zero divergência entre carstate e panda. Com os processos do openpilot em malha fechada: 226 engates, zero mensagens bloqueadas. |
+| 4 | Replay | 29,1 M de frames, zero rejeitados, zero `canValid` falso, zero divergência entre carstate e panda. Com os processos do openpilot em malha fechada, nos modos Padrão e Flex: zero mensagens bloqueadas. |
 | 5 | Câmera | `BRAKE_CMD` -41 sempre que ela não freia. Parada, espera e saída medidas. |
 | 6 | Escalas | `STEERING_RATE` 0,2 confirmado. `SPEED_REAL` é a velocidade que o ACC persegue. |
 | 7 | EPS | A recusa vem de salto no contador e só passa soltando o pedido. |
@@ -108,18 +108,21 @@ Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
 - **Checagem corrompida:** virando um bit nos blocos protegidos de 0xC7, 0xB5 e 0x13B, o panda e o CANParser recusam o frame. No 0x120 os dois aceitam, porque não há CRC.
 - **Transmissão** (nosso carcontroller com os pedidos gravados do fork): em todas as rotas, 1,87 M de mensagens com o openpilot engajado e **0 bloqueadas**. Desengajado, 18 bloqueadas, todas nos últimos 40 ms da rota, quando o relé volta. Depois das correções, refeito em 185 segmentos: 0 bloqueadas engajado, 1 no desligamento.
 
-**Processos reais do openpilot em malha fechada** (`process_replay` com card, selfdrived, controlsd, plannerd e radard; modo Padrão, com longitudinal), nos 245 segmentos com puxão da alavanca que têm `carParams`:
+**Processos reais do openpilot em malha fechada** (`process_replay` com card, selfdrived, controlsd, plannerd e radard; com longitudinal), nos 245 segmentos com puxão da alavanca que têm `carParams`:
 
-| Verificação | Resultado |
-|---|---|
-| Carro reconhecido e fora de dashcam | 245 de 245 |
-| Engates do openpilot | 226, no máximo 0,02 s depois do panda |
-| Desligamentos por freio ou alavanca | 62, todos com o panda desligando junto |
-| Engatado sem o panda permitir | nunca por mais de 1 passo (0,01 s) |
-| Mensagens enviadas | 2.617.007, **0 bloqueadas**; nenhum pedido de direção, gás ou freio com o freio pressionado |
+| Verificação | Padrão | Flex |
+|---|---|---|
+| Carro reconhecido e fora de dashcam | 245 de 245 | 245 de 245 |
+| Engates do openpilot | 226 | 233 |
+| Atraso do openpilot atrás do panda, ao ligar e ao desligar | até 0,02 s | até 0,02 s |
+| Desligamentos por freio ou alavanca | 62 | 77 |
+| Engatado sem o panda permitir | nunca por mais de 1 passo (0,01 s) | igual |
+| Direção ou ACC sem o gesto que liga cada um | não se aplica | nunca |
+| Mensagens enviadas | 2.617.007, **0 bloqueadas** | 2.593.499, **0 bloqueadas** |
+| Direção, gás ou freio pedidos com o freio pressionado | nenhum | nenhum |
 
-- O panda liberou 14 vezes sem o openpilot engatar: 10 com o carro parado, abaixo de 2 km/h ou em R, 3 com erro de comunicação no replay e 1 no primeiro segundo do segmento. É o esperado: o openpilot exige D, andando e sem erro.
-- 18 desligamentos por "Steering Assist Temporarily Unavailable". Em 15, o fork não estava pedindo direção no log, então a EPS gravada não tinha como obedecer. Em 3, a EPS recusava o pedido de verdade, e o alerta é o esperado.
+- No Padrão, o panda liberou 14 vezes sem o openpilot engatar: 10 com o carro parado, abaixo de 2 km/h ou em R, 3 com erro de comunicação no replay e 1 no primeiro segundo do segmento. É o esperado: o openpilot exige D, andando e sem erro.
+- No Padrão, 18 desligamentos por "Steering Assist Temporarily Unavailable". Em 15, o fork não estava pedindo direção no log, então a EPS gravada não tinha como obedecer. Em 3, a EPS recusava o pedido de verdade, e o alerta é o esperado.
 - O replay usa o carro gravado: a roda e a velocidade não respondem ao nosso comando.
 
 ## 5. O que a câmera manda (2,26 M de frames)
