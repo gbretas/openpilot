@@ -1,12 +1,13 @@
 # Roadmap: Haval H6 PHEV35
 
-Itens futuros. Nada aqui está implementado. O que falta para o port atual fica em [pendencias/ideias.md](pendencias/ideias.md).
+Itens futuros. O que falta para o port atual fica em [pendencias/ideias.md](pendencias/ideias.md).
 
 ## 1. Parar em sinal vermelho e placa de pare
 
-- **Objetivo:** usar o Experimental Mode do openpilot para parar em semáforo vermelho e placa de pare.
+- **Objetivo:** parar com confiança em semáforo vermelho e placa de pare.
+- **O que já existe:** nesta base (openpilot 1.0), parar no vermelho e sair no verde já vem ligado com o ACC do openpilot. Não há mais Experimental Mode para ligar.
 - **Pré-requisitos:** longitudinal do openpilot estável e validado no PHEV35 (parada, arrancada, rampa).
-- **Abordagem:** ligar o Experimental Mode no H6 sem mudar o modelo. Validar em rotas gravadas e depois em trajetos curtos.
+- **Abordagem:** nenhum código novo. Validar em rotas gravadas e depois em trajetos curtos.
 
 ## 2. Reduzir em lombadas
 
@@ -31,7 +32,7 @@ Itens futuros. Nada aqui está implementado. O que falta para o port atual fica 
   - aviso na tela quando estiver agindo e opção para desligar.
 - **Infra:**
   - inferência sempre no comma, a poucos Hz, sem atrasar o modelo principal;
-  - treino no PC do Gustavo e no Mac mini M4 Pro 48 GB via MPS; nuvem paga só para treinos maiores ou rotulagem.
+  - treino local; nuvem paga só para treinos maiores ou rotulagem.
 
 ## 4. Sensores de estacionamento e ponto cego
 

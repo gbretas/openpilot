@@ -9,7 +9,7 @@ Base: commaai/openpilot master + o port do Marco. O submódulo `opendbc_repo` ve
 | `h6-mk4` | estável, a que vai no carro |
 | `h6-mk4-dev` | testes |
 
-As duas saem do mesmo commit. O comma baixa sozinho o que for publicado na branch instalada e aplica ao reiniciar: na `h6-mk4` só entra o que pode ir para o carro.
+A `h6-mk4-dev` anda na frente: o que ela traz só vai para a `h6-mk4` depois de testado. O comma baixa sozinho o que for publicado na branch instalada e aplica ao reiniciar: na `h6-mk4` só entra o que pode ir para o carro.
 
 ## Instalar no comma four
 
@@ -20,7 +20,9 @@ As duas saem do mesmo commit. O comma baixa sozinho o que for publicado na branc
 5. Confira em Settings → software: `h6-mk4` e o commit esperado.
 6. **Antes de ligar o carro**, siga o [roteiro de testes](VALIDACAO_PHEV35.md): a instalação vem com o openpilot habilitado.
 
-O ACC do openpilot depende de **alpha longitudinal**, em Settings → developer. A opção só aparece depois que o carro foi ligado uma vez com o comma conectado.
+O ACC do openpilot depende de **alpha longitudinal**, em Settings → developer. A opção só aparece depois que o carro foi ligado uma vez com o comma conectado. **Ele é experimental neste carro e vem desligado:** leia antes os [limites conhecidos](#limites-conhecidos). Desligado, o ACC e o freio automático são os originais.
+
+Este firmware do panda só existe em build de desenvolvimento, como toda marca que ainda não está no openpilot oficial. Num build de release (`tools/release`), o H6 vira dashcam: grava e não atua.
 
 ## PHEV19 (onde o port foi feito) × PHEV35 (o carro do Gustavo)
 
@@ -29,7 +31,7 @@ Os valores no código vieram do PHEV19 2026/27: os carros do Marco, do Breno e d
 | Item | Valor atual (PHEV19) | PHEV35 |
 |---|---|---|
 | Firmware | `0x7e0`: `3612100XEB83000 / S013A01XKN34003` (`opendbc/car/gwm/fingerprints.py`) | pendente |
-| Fingerprint CAN | dois, de 71 e 78 IDs (`fingerprints.py`): um PHEV19 difere do outro | pendente; comparar IDs e tamanhos |
+| Fingerprint CAN | dois, de 71 e 79 IDs (`fingerprints.py`): um PHEV19 difere do outro | pendente; comparar IDs e tamanhos |
 | Identificação | automática, pelas mensagens CAN: 32 de 32 partidas do carro do Breno, sem forçar nada. A consulta de firmware vem antes e, sem resposta, atrasa cada partida em uns 9 s | se o conjunto de IDs for outro, o carro aparece como não reconhecido e o openpilot só grava, sem atuar. Aí falta acrescentar o fingerprint dele |
 | CAN IDs de controle | 0xA1, 0xB5, 0xC7, 0x120, 0x12B, 0x13B, 0x143, 0x147, 0x23D, 0x254, 0x2AB | pendente |
 | Massa | o opendbc atual não tem campo de massa; o que entra é a posição do centro de massa (`centerToFrontRatio` 0,420) | pendente |
@@ -64,6 +66,7 @@ Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 
 - **Onde escolher:** no comma four, Settings → driving → **engage mode**. No comma 3X, Settings → Toggles → **Engage Mode**. Só aparece no MK4, não muda com o openpilot engatado e reinicia o openpilot se o carro estiver ligado. O carro sai no Padrão.
 - **Na tela, no Flex:** com só uma das partes ligada, o openpilot aparece como quando o motorista assume: volante branco em vez de verde no comma four, borda cinza no comma 3X.
+- **Toque leve com o ACC do openpilot ligado:** desliga o ACC e deixa só a direção. Com o carro parado por ele, **o freio solta**.
 - **Flex com alpha longitudinal desligado:** o ACC é o original do carro. Um puxão liga só ele, com o openpilot desligado; dois ligam também a direção. O toque leve não desliga o ACC original: use o freio ou a alavanca para cima.
 - **O Flex nunca rodou num carro com este código.** Os gestos são os do Breno, mas no fork dele o freio não desligava a direção.
 
@@ -85,12 +88,13 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 - **Mãos fora do volante:** enquanto o openpilot está engatado, o aviso do carro some (0x23D, byte 19). Quem vigia o motorista é a câmera do comma.
 - **Falha da direção elétrica (EPS):** quando ela para de seguir o pedido, o openpilot o solta por 0,3 s e pede de novo, até 3 vezes. Se não resolver em até 2,5 s, vira o aviso "Steering Assist Temporarily Unavailable" e o openpilot desengata.
 - **ACC original:** o mesmo puxão da alavanca liga o ACC da câmera. Quando o openpilot desliga, ele cancela esse ACC também, inclusive com o carro parado por ele.
+- **A câmera largou o ACC:** o openpilot freia por meio do ACC original. Se a câmera o desliga sozinha, o carro continua aceitando o gás do openpilot e **ignora o freio**. Depois de 0,5 s assim, com o carro andando e sem pressão no freio, o openpilot desengata tudo com o aviso "Cruise Fault: Restart the Car". **Freie você.** Não precisa religar o carro: dá para engatar de novo. Nos logs do PHEV19 isso aconteceu 24 vezes em 3,5 h.
 - **Freio de estacionamento:** o carro não informa, então o openpilot não sabe se está puxado.
 
 ## O que o panda confere e limita
 
 - **CRC e contador** de tudo que ele usa do carro, incluindo as rodas traseiras. A exceção é o freio 0x120 do MK4, que não tem nenhum dos dois: por isso o panda também lê o freio no 0xB5, que tem.
-- **Freio e gás no MK4:** solto é `BRAKE_CMD` -41 e o panda aceita até 66 contagens a partir daí. Sem gás é `GAS_CMD` 0.
+- **Freio e gás no MK4:** solto é `BRAKE_CMD` -41 e o panda aceita até 66 contagens a partir daí. Sem gás é `GAS_CMD` 0, e o máximo é 3192 (2 m/s² no PHEV19).
 - **Nunca juntos:** gás só com `BRAKE_OR_GAS_REQ` 12; freio só com 13 ou 25 (segurar parado). Desligado, só passa o quadro ocioso.
 - **Direção:** até 360°, com passo e aceleração lateral limitados pela velocidade.
 - **Marcha:** o panda não confere, como nas outras marcas. Quem exige D é o openpilot.
@@ -99,7 +103,8 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 
 ## Limites conhecidos
 
-- **AEB:** com o ACC do openpilot habilitado, o 0x143 da câmera não chega ao carro, nem com o openpilot desligado. Se a frenagem automática de emergência usar essa mensagem, ela não funciona. Nenhum log tem um acionamento para confirmar.
-- **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) segura o comando. É o primeiro ajuste a testar no carro; Breno e nGoline usam 2° ou mais.
+- **ACC do openpilot (alpha longitudinal):** experimental. Além do AEB, abaixo, a câmera pode largar o ACC no meio do uso (ver Painel e avisos), e gás e freio só foram medidos no PHEV19.
+- **AEB:** os alertas de colisão da câmera vão pelo 0x18B, que o port nunca toca. Num log, o carro freou sozinho 40 ms depois dele, com o ACC do openpilot ligado. A frenagem de emergência em força total nunca foi gravada: se ela também usar o freio do 0x143, não funciona com alpha longitudinal ligado, nem com o openpilot desengatado. Com alpha longitudinal desligado, o 0x143 passa intacto. **Conte só com o seu pé.**
+- **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) atrasa o volante. Os logs não provam que um limite maior melhora no carro: falta o [teste A/B](../pendencias/ideias.md#código).
 - **Subida:** na arrancada o freio solta de uma vez, como no ACC original, e o carro pode recuar um pouco.
 - **Atraso na partida:** a consulta de firmware sem resposta leva uns 9 s, e só depois o carro é reconhecido.

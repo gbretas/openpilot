@@ -30,12 +30,24 @@
 | O PHEV19 do Breno não era reconhecido | segundo fingerprint |
 | Na espera parada, a câmera informa estado 2 em 89% dos frames: desligar o openpilot não desligava o ACC original | o cancelamento também vale quando ela segura o carro (`BRAKE_OR_GAS_REQ` 25) |
 | A EPS nunca voltou com o pedido mantido (0 de 75) | o re-arm age em 0,4 s em qualquer caso; antes esperava 1,5 s com a roda perto do plano |
+| O carro ignora o freio do openpilot quando a câmera larga o ACC (seção 8) | falha "Cruise Fault" depois de 0,5 s, com o carro andando e sem pressão no freio |
+| O mapa de gás entregava 1,5 vez o pedido (abaixo) | 3000 contagens em 2 m/s², em vez de 4577; o teto do panda desceu junto, de 4769 para 3192 |
+| A mensagem 0x4A faltava no fingerprint (seção 3) | acrescentada |
 | Comentários do DBC errados (`RATE_DIRECTION`, `SPEED_REAL`, estados 4, 17 e 24) | corrigidos |
 
 **Não mudou, porque só o carro resolve:**
 
-- **Gás linear.** Pedindo 1,0 m/s², o nosso mapa daria 1,4 a 1,6 a 15-30 km/h, 1,1 a 1,2 a 50, 0,6 a 1,0 a 80 e 0,1 a 0,8 a 110. É tendência, com viés de subida e descida. Medir no PHEV35 e então interpolar por velocidade.
-- **Limites de direção em baixa velocidade.** Com valores iguais aos nossos (0,6° por frame, 4° de folga), o pedido ficou mais de 3° à frente do enviado em 24% do tempo a 0-5 km/h e em 16% a 5-10. Com 2,5° por frame e 10° de folga abaixo de 25 km/h: 3,9% e 18,1%. São só 2 a 15 minutos por faixa.
+- **Limites de direção em baixa velocidade.** Só a primeira versão do fork (3 rotas, 6,6 min sem mão até 45 km/h) usou os nossos 0,6° por frame e 4° de folga, e sem filtro. Dobrar o passo não mudou a oscilação. Em simulação, 1,0° com 6° reduz o atraso só em curva fechada. Falta o [teste A/B no carro](ideias.md#código).
+- **Freio.** Sai -1,02 m/s² pedindo -1,02 e -2,51 pedindo -2,56. Só passa um pouco nos toques leves: -0,37 pedindo -0,24.
+
+**Gás em alta: a tendência da primeira análise estava errada.** Ela dizia que o carro responde menos em alta. Era a subida: a câmera acelera mais nela. Descontada a inclinação da rua, a resposta é a mesma em qualquer velocidade (131 min, 38 rotas):
+
+| km/h | 5–20 | 20–40 | 40–60 | 60–80 | 80–100 | 100–130 |
+|---|---|---|---|---|---|---|
+| m/s² por 1000 contagens | 0,65 | 0,67 | 0,67 | 0,66 | 0,63 | 0,68 (só 1 min) |
+| pedindo 1,0, com o mapa antigo | 1,54 | 1,54 | 1,51 | 1,46 | 1,30 | 1,36 |
+
+Com 3000 contagens, o erro cai de 0,203 para 0,142 m/s² (rms, deixando uma rota de fora por vez). O pico da aceleração na simulação cai de 1,44 para 1,09 vez o pedido. Não foi medido em carro.
 
 ## 1. CRC e contador
 
@@ -85,6 +97,10 @@ Todos os CRCs bateram em 100% dos frames. Poly 0x1D, primeiro byte do bloco sobr
 - 0xB5 (64 bytes) e 0xC7 (8 bytes) estão no bus 0 em 42 de 42 rotas. O bus 1 é vazio.
 - No bus 0 deste carro e fora do primeiro fingerprint: 0x348 e 0x461 (32 de 32 partidas); 0x1DA, 0x1ED, 0x1EE e 0x467 (10); 0x77A (11); 0x1E9 (4); 0x7BA (3).
 - No primeiro fingerprint (do carro do Marco, também PHEV19) e nunca vistos no do Breno: 0xF0 e 0x203. **Dois PHEV19 têm conjuntos diferentes.**
+- **0x7BA (1978) com 16, 20 e 48 bytes não são carros nem partidas diferentes.** É a câmera respondendo a leituras de diagnóstico do próprio carro (pedidas no 0x77A), com os três tamanhos na mesma partida, em até 3 s. Não há ID estável que acompanhe só o de 20 ou só o de 48: os 71 IDs comuns a todas as partidas já estão no fingerprint grande.
+- **Por que as entradas `{1978: 20}` e `{1978: 48}` continuam curtas:** o openpilot confere cada mensagem contra a união de todas as entradas do carro. Completá-las com mais IDs não muda nenhum resultado (0 falhas em 1.312 janelas dos dois jeitos), e tirá-las perde 22 dessas janelas. Quem impede atuar no carro errado é a exigência do 0xB5 e do 0xC7, que nenhum MK3 envia.
+- **0x4A (74), 8 bytes:** rajadas de 0,5 s no meio de 5 das 42 rotas. Se o openpilot ligasse nesse instante, o carro não era reconhecido (5 de 5; com o ID novo, 0 de 5).
+- Nenhum MK3 vira MK4 (180 janelas de 3 rotas), e nenhuma outra marca tem 1978 ou 74.
 - FW: o fork força a plataforma e pula a consulta (`fingerprintSource` fixo, 0,0 s de consulta nas 32 partidas). **Os logs não dizem se este carro responde à consulta de firmware.**
 - Versões: openpilot 0.11.1, 0.11.2 e 1.0, fork do Breno da v1 à v18, comma "mici".
 
@@ -186,14 +202,23 @@ Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
 | 80–140 | 0,2 | 0,4 | 0,6 |
 
 - Atraso de 100 ms, ganho de 0,994 a 1,007. A EPS segue bem o que recebe; o que falta em baixa velocidade é o comando chegar até ela.
-- **Oscilação abaixo de 25 km/h** (inversões do comando por minuto): 148, 175, 98 e 91 nas faixas 0–5, 5–10, 10–15 e 15–25 com os limites iguais aos nossos; 9, 35, 35 e 55 com os da v11.
+- **Oscilação abaixo de 25 km/h:** quem a tirou foi o filtro que entrou na v2 do fork, não os limites. A 5–10 km/h, as inversões do comando caíram de 274 para 43 por minuto. O nosso port filtra em toda velocidade: não reduzir.
 
 ## 8. Longitudinal do fork
 
 - **Paradas:** 95. Espera mediana de 16,6 s, máxima de 62 s, com REQ 13 e `BRAKE_CMD` −54 ou −55.
 - **Saídas:** em 78 paradas sem freio do motorista, 64 foram iniciadas pelo openpilot e 14 com o motorista no acelerador. Do primeiro gás até a roda girar: 1,22 s.
 - **O carro obedece ao openpilot com a câmera em espera:** freio e gás têm a mesma escala nos estados 2 e 3.
-- **A câmera desistiu de segurar 5 vezes**, sem freio nem cancelamento do motorista, entre 7,5 e 37 s (r24--5, r28--10, r35--7, r38--1, r41--10). Em duas o openpilot saiu normalmente; em três o motorista interveio.
+- **Com a câmera em `CRUISE_STATE_2` 1, o carro aceita o gás do openpilot e ignora o freio:**
+
+| Estado da câmera | Pedido (mediana) | Medido | Pressão do freio |
+|---|---|---|---|
+| 3, ativo | -1,14 | -1,12 | 221 |
+| 2, disponível | -0,91 | -0,91 | — |
+| **1, inativo** | **-1,21** | **-0,09** | **0** |
+
+- Com o carro andando foram 26 episódios de mais de 0,5 s em 3,5 h, de até 12,5 s. Em 24 deles não havia pressão no freio; em r36--5 o openpilot pediu -3,5 m/s² e não veio nada. Nos outros 2 (r26--10 e r27--22) o carro já freava e continuou freando: ali a falha não dispara. O motorista não tinha feito nada; por que a câmera larga não aparece nos logs. No engate, ela demora até 0,25 s para sair desse estado.
+- **A câmera desistiu de segurar 5 vezes** com o carro parado, sem freio nem cancelamento do motorista, entre 7,5 e 37 s (r24--5, r28--10, r35--7, r38--1, r41--10). A pressão vai a zero e o carro continua parado, provavelmente pelo freio de estacionamento. Em duas o openpilot saiu normalmente, com a câmera de volta ao estado 2; em três o motorista interveio.
 - **"`SPEED_REAL` = 0 aciona o freio de estacionamento":** não confirmado como causa suficiente. Em 3 de 6 paradas assim, o openpilot saiu normalmente.
 
 **Set speed no painel:**
@@ -211,7 +236,11 @@ Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
 
 ## O que estes logs não respondem
 
-- **AEB:** nenhum acionamento em 12,5 h, então não se sabe por qual mensagem ele freia. Com o longitudinal do openpilot ligado e inativo, o port zera qualquer pedido de freio da câmera no 0x143. Se o AEB usar o 0x143, ele não chega ao carro. **É o risco mais importante em aberto.**
+- **AEB em força total:** nenhum acionamento em 12,5 h. **É o risco mais importante em aberto.** O que se sabe:
+  - Os alertas de colisão da câmera vão pelo **0x18B**, que o port nunca bloqueia nem edita: 40 episódios, 23 deles a menos de 3 s da colisão.
+  - Em r36--5, com o ACC do openpilot ligado e o 0x143 da câmera ocioso, a pressão do freio subiu 40 ms depois do 0x18B e antes do pedal. É um caso só, de freada parcial.
+  - No 0x143 não aparece bit de AEB, e o pedido da câmera nunca passou de -138. Com alpha longitudinal ligado, o port zera esse pedido; desligado, a mensagem passa intacta (613.045 frames conferidos).
+  - Repassar o 0x143 original não é seguro: depois do freio, a câmera ainda pedia gás em 74 de 140 casos.
 - **O nosso código dirigindo:** o replay prova leitura, segurança e formato das mensagens. Não prova conforto nem estabilidade em malha fechada.
 - **O que o motorista vê no painel** e por que a câmera larga o ACC sozinha.
 - **Identificação por FW:** a consulta nunca foi feita.

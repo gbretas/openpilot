@@ -6,14 +6,19 @@ Ideias futuras ficam no [ROADMAP](../ROADMAP.md).
 
 - [ ] **Validar no carro** seguindo [VALIDACAO_PHEV35.md](../docs/VALIDACAO_PHEV35.md).
 - [ ] **Medir o que está pendente** na [tabela PHEV19 × PHEV35](../docs/HAVAL_H6_NOTES.md#phev19-onde-o-port-foi-feito--phev35-o-carro-do-gustavo).
-- [ ] **Fingerprint do PHEV35.** O `launch_env.sh` não força mais a plataforma. Se o carro não for reconhecido, acrescentar o fingerprint tirado das rotas dele, com várias partidas a frio. Ver também se ele responde à consulta de firmware: o carro do Marco não respondeu, e nos logs do Breno a consulta nunca foi feita.
-- [ ] **Rota de teste.** O MK4 não tem rota pública em `opendbc/car/tests/routes.py`. Subir uma do PHEV35 e fazer o `test_models.py` passar nela.
+- [ ] **Fingerprint do PHEV35.** Se o carro não for reconhecido, acrescentar o fingerprint tirado das rotas dele, com várias partidas a frio. Ver também se ele responde à consulta de firmware: o carro do Marco não respondeu, e nos logs do Breno a consulta nunca foi feita.
+- [ ] **Rota de teste.** O MK4 não tem rota pública em `opendbc/car/tests/routes.py`. Subir uma do PHEV35 e fazer o `test_models.py` passar nela. O teste de transmissão dele monta mensagens sem o quadro da câmera, e o MK4 só transmite em resposta a ela: vai precisar de ajuste.
 
 ## Precisa de logs do MK4
 
 Os do Breno já responderam CRC, contadores, frequências, escalas e a recusa da EPS: [resumo](logs-breno-phev19.md). Falta:
 
-- [ ] **AEB.** Nenhum acionamento gravado. Descobrir por qual mensagem ele freia, porque com o ACC do openpilot habilitado o 0x143 da câmera não passa.
+- [ ] **AEB em força total.** Nunca gravado. Os alertas saem pelo 0x18B, que o port não toca; falta provar que a frenagem não depende do 0x143, que não passa com alpha longitudinal ligado. Até lá, o longitudinal fica experimental.
+  1. Em toda rota nova, procurar 0x18B diferente de `00 80 12 00 00 00` (bytes 9 a 14) com pressão de freio e sem pedal.
+  2. Se for testar de propósito: **enable openpilot** desligado, área fechada, alvo leve de espuma ou inflável, 20 km/h, rota de fuga e pé no freio. 3 passagens.
+  3. Se o 0x143 da câmera continuar ocioso na frenagem, o AEB não depende dele. Se mudar, achar o bit antes de repassar qualquer coisa: a câmera ainda pede gás por até 80 ms depois do freio.
+- [ ] **Por que a câmera larga o ACC andando.** 24 vezes em 3,5 h, com o fork do Breno. O port avisa e desengata; a causa não aparece nos logs. Contar os "Cruise Fault" com este código.
+- [ ] **Gás no PHEV35.** Basta log com o ACC original: 3 rotas de 10 min, a 30, 60 e 100 km/h, subindo a velocidade de 10 em 10. Se der entre 0,55 e 0,80 m/s² por 1000 contagens, manter `MK4_GAS_MAX` em 3000; fora disso, usar 2000 dividido por esse valor.
 - [ ] **CRC depois de atualização.** Repetir a conferência em todo carro novo: um CRC diferente impede o engate.
 - [ ] **Sinais sem uso no port.** Auto hold e freio de estacionamento.
 
@@ -25,8 +30,11 @@ Rotas para estudo:
 ## Código
 
 - [ ] **Parada e arrancada.** Já seguem o ACC original e a `gwm-v1.0` do nGoline nos logs. Falta validar no carro: parada, espera, saída e subida.
-- [ ] **Direção abaixo de 30 km/h.** Testar um passo maior que 0,6° por quadro (`MK4_ANGLE_RATE_LOW`).
-- [ ] **Gás por velocidade.** O mapa é linear e o carro responde menos em alta. Medir no PHEV35 antes de ajustar.
+- [ ] **Direção abaixo de 30 km/h: teste A/B.** Os logs não sustentam mudar os limites. No carro, comparar o atual com `MK4_ANGLE_RATE_LOW` 1,0 e `MK4_ANGLE_ERROR_MAX` 6,0: as mesmas 4 curvas fechadas, 10 passagens com cada um. O panda aceita os dois sem mudança. Não mexer no filtro.
+- [ ] **Gás de cruzeiro em alta.** 192 contagens seguram uns 40 km/h; a 100 km/h são cerca de 400. O integrador cobre a diferença. Só mexer se o carro perder velocidade em alta.
+- [ ] **"Initial Max Speed" não faz nada no MK4.** O ajuste do openpilot aparece nas telas, mas a velocidade inicial segue a do carro. Esconder ou usar.
+- [ ] **Toque leve com o ACC ligado, no Flex.** Hoje desliga o ACC e deixa só a direção; com o carro parado, o freio solta. Decisão do Gustavo: manter ou ignorar o toque com o carro parado.
+- [ ] **Flex, detalhes de baixa prioridade.** (a) Engatar o ACC com o pé no acelerador só mostra o ícone no painel depois de soltar o pedal. (b) Se um frame da alavanca se perder entre o panda e o openpilot durante um toque leve, o openpilot segue com o ACC e o panda não deixa mais acelerar nem frear, sem aviso. Em 479 puxões gravados, nenhum frame se perdeu.
 - [ ] **Modo Flex.** Pronto no código e testado só em replay. Falta testar no carro, com o ACC do openpilot e com o original ([roteiro](../docs/VALIDACAO_PHEV35.md)).
 
 O fork segue o [checklist de port da comma](https://github.com/commaai/opendbc/blob/master/docs/CAR_PORTING_CHECKLIST.md), mesmo sem PR.

@@ -74,6 +74,9 @@ Só com tudo certo: reta a 60-80 km/h sem trânsito perto e, por último, curvas
 
 Ligue **alpha longitudinal**. O próprio openpilot avisa que isso pode desligar a frenagem automática de emergência (AEB) do carro, e o panda limita a força do freio: em emergência, conte só com o seu pé.
 
+- Ele **para sozinho em sinal vermelho, sai no verde e reduz em curva**. Nos itens 1 a 3, escolha trechos sem semáforo.
+- "Cruise Fault" com o carro andando: a câmera largou o ACC e o carro não freia mais pelo openpilot. **Freie você.** Anote a hora.
+
 1. No local da etapa 2, repita os testes de freio e de toque para cima, agora também com o ACC acelerando e freando.
 2. Sem carro à frente: manter 40, 60 e 80 km/h, subir e descer a velocidade. O painel tem de mostrar a mesma velocidade da tela do comma.
 3. Trânsito leve, distância grande: seguir um carro em velocidade constante e em reduções suaves. Se ele for parar, assuma.
