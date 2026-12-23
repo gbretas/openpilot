@@ -15,12 +15,19 @@ Personality = log.LongitudinalPersonality
 
 
 class Mk4Maneuver(maneuver.Maneuver):
-  def __init__(self, bars, **kwargs):
-    super().__init__('', lead_relevancy=True, **kwargs)
-    self.bars = bars
+  def __init__(self, bars, autospeed=None, red_light=False, lead_relevancy=True, **kwargs):
+    super().__init__('', lead_relevancy=lead_relevancy, **kwargs)
+    self.gwm_state = custom.GwmState(followDistance=bars)
+    if autospeed is not None:
+      self.gwm_state.autospeed = autospeed
+    self.red_light = red_light
 
   def _make_messages(self, i):
-    return super()._make_messages(i) | {'gwmState': custom.GwmState(followDistance=self.bars)}
+    msgs = super()._make_messages(i) | {'gwmState': self.gwm_state}
+    if self.red_light:
+      msgs['modelV2'].action.desiredAcceleration = -1.5
+      msgs['modelV2'].action.shouldStop = bool(self.v_ego[i] < 0.5)
+    return msgs
 
   def evaluate(self):
     CP = interfaces[GWM.GWM_HAVAL_H6_MK4].get_params(GWM.GWM_HAVAL_H6_MK4, gen_empty_fingerprint(), [], True, False, False)
@@ -49,3 +56,19 @@ class TestGwmFollowDistance(OpenpilotTestCase):
       peak_jerk[personality] = np.diff(a_ego[20:]).max()
     self.assertLess(peak_jerk[Personality.relaxed], peak_jerk[Personality.standard])
     self.assertLess(peak_jerk[Personality.standard], peak_jerk[Personality.aggressive])
+
+
+class TestGwmAutospeed(OpenpilotTestCase):
+  def _v_end(self, **kwargs):
+    return Mk4Maneuver(2, duration=30., initial_speed=15., initial_distance_lead=100., breakpoints=[0.], cruise_values=[15.], **kwargs).evaluate()[3][-1]
+
+  def test_only_autospeed_stops_at_a_red_light(self):
+    # on until told otherwise
+    for autospeed, v_end in ((None, 0.), (True, 0.), (False, 15.)):
+      with self.subTest(autospeed=autospeed):
+        self.assertAlmostEqual(self._v_end(autospeed=autospeed, red_light=True, lead_relevancy=False, speed_lead_values=[0.]), v_end, delta=0.2)
+
+  def test_the_car_ahead_stops_it_either_way(self):
+    for autospeed in (True, False):
+      with self.subTest(autospeed=autospeed):
+        self.assertAlmostEqual(self._v_end(autospeed=autospeed, speed_lead_values=[0.]), 0., delta=0.1)

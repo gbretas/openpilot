@@ -107,6 +107,17 @@ class TogglesLayout(Widget):
     )
     self._gwm_engage_mode.set_visible(lambda: ui_state.CP is not None and ui_state.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4)
 
+    self._h6_autospeed = toggle_item(
+      "Autospeed",
+      "openpilot decides the speed: stops at red lights, slows for curves and traffic. " +
+      "Off: only the set speed and the car ahead. It does not stop at red lights or slow for curves.",
+      self._params.get_bool("H6Autospeed"),
+      callback=lambda state: self._params.put_bool("H6Autospeed", state, block=True),
+      icon="speed_limit.png",
+    )
+    self._h6_autospeed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and
+                                           ui_state.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4)
+
     self._toggles: dict[str, ListItem] = {}
     self._initial_cruise_speed = ListItem(
       title=lambda: tr("Initial Max Speed"),
@@ -147,6 +158,7 @@ class TogglesLayout(Widget):
       # insert longitudinal personality after NDOG toggle
       if param == "DisengageOnAccelerator":
         self._toggles["LongitudinalPersonality"] = self._long_personality_setting
+        self._toggles["H6Autospeed"] = self._h6_autospeed
         self._toggles["InitialCruiseSpeedKph"] = self._initial_cruise_speed
         self._toggles["GwmEngageMode"] = self._gwm_engage_mode
 
@@ -173,6 +185,8 @@ class TogglesLayout(Widget):
     if ui_state.CP is not None:
       self._long_personality_setting.action_item.set_enabled(ui_state.has_longitudinal_control)
     self._gwm_engage_mode.action_item.set_enabled(not ui_state.engaged)
+    self._h6_autospeed.action_item.set_enabled(not ui_state.engaged)
+    self._h6_autospeed.action_item.set_state(self._params.get_bool("H6Autospeed"))
 
     # TODO: make a param control list item so we don't need to manage internal state as much here
     # refresh toggles from params to mirror external changes

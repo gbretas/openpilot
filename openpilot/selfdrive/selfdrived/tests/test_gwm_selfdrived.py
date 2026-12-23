@@ -7,6 +7,7 @@ from opendbc.car.car_helpers import interfaces
 from opendbc.car.gwm.values import CAR as GWM, GwmSafetyFlags
 from opendbc.car.structs import car
 import openpilot.cereal.messaging as messaging
+from openpilot.common.params import Params
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.selfdrived.events import EventName
@@ -154,6 +155,17 @@ class TestGwmSelfdrived(OpenpilotTestCase):
           assert s.sent('selfdriveState').personality == "standard"
         assert distances == [2, 3, 4, 4, 3, 2, 1, 1, 2]  # no wrap
 
+  def test_autospeed_is_on_until_switched_off(self):
+    params = Params()
+    for value in (None, False, True):
+      with self.subTest(value=value):
+        if value is None:
+          params.remove("H6Autospeed")
+        else:
+          params.put_bool("H6Autospeed", value, block=True)
+        s = Selfdrived()
+        s.step()
+        assert s.sent('gwmState').autospeed == (value is not False)
 
   def test_follow_distance_goes_to_the_one_on_the_cluster(self):
     s = Selfdrived()
