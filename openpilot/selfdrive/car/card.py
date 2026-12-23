@@ -22,7 +22,6 @@ from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
 from openpilot.selfdrive.car.gwm_cruise import GwmVCruiseHelper
-from openpilot.selfdrive.car.gwm_lat_state import GwmLatStatePublisher
 
 REPLAY = "REPLAY" in os.environ
 
@@ -155,9 +154,7 @@ class Car:
     self.params.put("CarParamsCache", cp_bytes)
     self.params.put("CarParamsPersistent", cp_bytes)
 
-    h6_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
-    self.v_cruise_helper = GwmVCruiseHelper(self.CP) if h6_mk4 else VCruiseHelper(self.CP)
-    self.gwm_lat_state = GwmLatStatePublisher(self.CI) if h6_mk4 and not self.CP.passive else None
+    self.v_cruise_helper = GwmVCruiseHelper(self.CP) if self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4 else VCruiseHelper(self.CP)
 
     self.is_metric = self.params.get_bool("IsMetric")
     self.initial_cruise_speed = self.params.get("InitialCruiseSpeedKph", return_default=True)
@@ -248,8 +245,6 @@ class Car:
       now_nanos = self.can_log_mono_time if REPLAY else int(time.monotonic() * 1e9)
       self.last_actuators_output, can_sends = self.CI.apply(CC, now_nanos)
       self.pm.send('sendcan', can_list_to_can_capnp(can_sends, msgtype='sendcan', valid=CS.canValid))
-      if self.gwm_lat_state is not None:
-        self.gwm_lat_state.publish(CS, CC)
 
       self.CC_prev = CC
 

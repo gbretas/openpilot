@@ -6,7 +6,7 @@ import threading
 import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log
-from opendbc.car.gwm.values import CAR as GWM, flex_engage
+from opendbc.car.gwm.values import flex_engage
 from opendbc.car.structs import car
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
@@ -23,9 +23,7 @@ from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
-from openpilot.selfdrive.selfdrived.gwm_alert_sound import gwm_alert_sound
 from openpilot.selfdrive.selfdrived.gwm_flex import GwmFlex
-from openpilot.selfdrive.selfdrived.gwm_mismatch import GwmMismatch
 
 from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware import HARDWARE
@@ -76,8 +74,7 @@ class SelfdriveD:
     self.big_model_ready_t = 0.
 
     # Setup sockets
-    self.h6_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
-    self.gwm_flex = GwmFlex(self.CP.openpilotLongitudinalControl) if self.h6_mk4 and flex_engage(self.CP) else None
+    self.gwm_flex = GwmFlex(self.CP.openpilotLongitudinalControl) if flex_engage(self.CP) else None
     self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'] + (['gwmFlexState'] if self.gwm_flex is not None else []))
 
     self.gps_location_service = get_gps_location_service(self.params)
@@ -139,7 +136,6 @@ class SelfdriveD:
     self.dm_uncertain_alerted = False
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
-    self.gwm_mismatch = GwmMismatch()
 
     # Determine startup event
     self.startup_event = EventName.startup if build_metadata.openpilot.comma_remote and build_metadata.tested_channel else EventName.startupMaster
@@ -266,8 +262,6 @@ class SelfdriveD:
         (CS.regenBraking and (not self.CS_prev.regenBraking or not CS.standstill)):
         self.events.add(EventName.pedalPressed)
 
-      if self.h6_mk4:
-        self.gwm_mismatch.update(self.events, self.sm['pandaStates'], self.enabled)
       if self.gwm_flex is not None:
         engage = self.gwm_flex.update(CS, self.enabled)
         if engage:
@@ -577,7 +571,7 @@ class SelfdriveD:
     ss.alertSize = self.AM.current_alert.alert_size
     ss.alertStatus = self.AM.current_alert.alert_status
     ss.alertType = self.AM.current_alert.alert_type
-    ss.alertSound = gwm_alert_sound(self.AM.current_alert) if self.h6_mk4 else self.AM.current_alert.audible_alert
+    ss.alertSound = self.AM.current_alert.audible_alert
     ss.alertHudVisual = self.AM.current_alert.visual_alert
 
     self.pm.send('selfdriveState', ss_msg)

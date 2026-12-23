@@ -2656,7 +2656,7 @@ struct Event {
     # DON'T change which struct it points to
     customReserved0 @107 :Custom.CustomReserved0;
     gwmFlexState @108 :Custom.GwmFlexState;
-    gwmLatState @109 :Custom.GwmLatState;
+    customReserved2 @109 :Custom.CustomReserved2;
     customReserved3 @110 :Custom.CustomReserved3;
     customReserved4 @111 :Custom.CustomReserved4;
     customReserved5 @112 :Custom.CustomReserved5;

@@ -19,22 +19,7 @@ struct GwmFlexState @0xaedffd8f31e7b55d {
   long @1 :Bool;
 }
 
-# H6 MK4: why steering is not applied while engaged, from card
-struct GwmLatState @0xf35cc4560bbf6ec2 {
-  reason @0 :Reason;
-  frames @1 :UInt16;          # consecutive frames of it
-  aRx @2 :UInt8;              # EPS A_RX_STEER_REQUESTED, 1 while it obeys
-  driverTorque @3 :Float32;
-  angleErrorDeg @4 :Float32;  # desired - measured
-
-  enum Reason {
-    none @0;            # steering applied, or not engaged
-    driverOverride @1;
-    epsNotObeying @2;
-    standstill @3;      # latActive off at a stop
-    inactive @4;        # latActive off for another reason
-    wheelReturning @5;  # override over, waiting for the wheel near center
-  }
+struct CustomReserved2 @0xf35cc4560bbf6ec2 {
 }
 
 struct CustomReserved3 @0xda96579883444c35 {

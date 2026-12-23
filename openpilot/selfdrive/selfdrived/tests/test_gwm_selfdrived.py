@@ -6,20 +6,15 @@ from opendbc.car import gen_empty_fingerprint
 from opendbc.car.car_helpers import interfaces
 from opendbc.car.gwm.values import CAR as GWM, GwmSafetyFlags
 from opendbc.car.structs import car
-from opendbc.car.toyota.values import CAR as TOYOTA
-from openpilot.cereal import log
 import openpilot.cereal.messaging as messaging
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.selfdrive.selfdrived.events import EVENTS, ET, EventName
+from openpilot.selfdrive.selfdrived.events import EventName
 from openpilot.selfdrive.controls.controlsd import Controls
-from openpilot.selfdrive.selfdrived.gwm_alert_sound import SILENT_ALERT_TYPES
 from openpilot.selfdrive.selfdrived.gwm_flex import DOUBLE_PULL_FRAMES
-from openpilot.selfdrive.selfdrived.gwm_mismatch import MISMATCH_FRAMES
 from openpilot.selfdrive.selfdrived.selfdrived import SelfdriveD
 from openpilot.selfdrive.selfdrived.state import State
 
-AudibleAlert = log.SelfdriveState.AudibleAlert
 ButtonEvent = car.CarState.ButtonEvent
 ButtonType = car.CarState.ButtonEvent.Type
 
@@ -38,11 +33,10 @@ OFF, LAT, ACC, BOTH = (False, False), (True, False), (False, True), (True, True)
 
 class Selfdrived:
   """selfdrived in a healthy system, with a panda that follows the same stalk and brake and reports every 0.1 s"""
-  def __init__(self, platform=GWM.GWM_HAVAL_H6_MK4, panda_refuses=False, flex=False, op_long=True):
+  def __init__(self, panda_refuses=False, flex=False, op_long=True):
     fingerprint = gen_empty_fingerprint()
     fingerprint[0].update({0xB5: 64, 0xC7: 8})  # not dashcam
-    self.CP = interfaces[platform].get_params(platform, fingerprint, [], op_long, False, False)
-    self.CP.pcmCruise = False
+    self.CP = interfaces[GWM.GWM_HAVAL_H6_MK4].get_params(GWM.GWM_HAVAL_H6_MK4, fingerprint, [], op_long, False, False)
     if flex:
       self.CP.safetyConfigs[0].safetyParam |= GwmSafetyFlags.FLEX_ENGAGE.value
     self.sd = sd = SelfdriveD(self.CP)
@@ -90,11 +84,6 @@ class Selfdrived:
   def sent(self, service):
     return next(getattr(c.args[1], service) for c in reversed(self.pm.send.call_args_list) if c.args[0] == service)
 
-  @property
-  def alert(self):
-    ss = self.sent('selfdriveState')
-    return ss.alertType, ss.alertSound
-
   def pull(self, gesture, **cs):
     """what is on after a flex gesture: (steering, ACC)"""
     self.step(**gesture, **cs)
@@ -133,8 +122,8 @@ class TestGwmSelfdrived(OpenpilotTestCase):
   def test_engage_the_panda_refused(self):
     s = Selfdrived(panda_refuses=True)
     s.step(PANDA_STATES_FRAMES)
-    assert s.step(MISMATCH_FRAMES, **DETENT)
-    assert not s.step()
+    assert s.step(**DETENT)
+    assert not s.step(200)
     assert s.mismatched
 
   def test_replay_from_an_engaged_frame(self):
@@ -143,13 +132,6 @@ class TestGwmSelfdrived(OpenpilotTestCase):
     s.sd.state_machine.state = State.enabled
     s.step(5)
     assert s.sd.state_machine.state == State.enabled
-
-  def test_other_cars_keep_the_upstream_mismatch(self):
-    s = Selfdrived(platform=TOYOTA.TOYOTA_COROLLA_TSS2, panda_refuses=True)
-    s.step(PANDA_STATES_FRAMES)
-    assert s.step(**DETENT)
-    assert s.step(199)
-    assert not s.step(2)
 
 
 class TestGwmFlex(OpenpilotTestCase):
@@ -242,34 +224,3 @@ class TestGwmFlex(OpenpilotTestCase):
         CC, _ = controls.state_control()
         assert (CC.latActive, CC.longActive) == on
 
-
-class TestGwmAlertSound(OpenpilotTestCase):
-  def test_silent_on_the_stalk(self):
-    s = Selfdrived()
-    s.step(**DETENT)
-    assert s.alert == ("buttonEnable/enable", AudibleAlert.none)
-    s.step(100)
-    s.step(**STALK_UP)
-    assert s.alert == ("buttonCancel/userDisable", AudibleAlert.none)
-
-  def test_anything_else_sounds(self):
-    s = Selfdrived()
-    s.step(**DETENT)
-    s.step(100)
-    s.step(**BRAKE)
-    assert s.alert == ("pedalPressed/userDisable", AudibleAlert.disengage)
-    s.step(500)
-    s.step(**DETENT, doorOpen=True)
-    assert s.alert == ("doorOpen/noEntry", AudibleAlert.refuse)
-
-  def test_other_cars_keep_their_sounds(self):
-    s = Selfdrived(platform=TOYOTA.TOYOTA_COROLLA_TSS2)
-    s.step(**DETENT)
-    assert s.alert == ("buttonEnable/enable", AudibleAlert.engage)
-
-  def test_silent_types_exist(self):
-    # they are matched by name
-    for alert_type in SILENT_ALERT_TYPES:
-      event, event_type = alert_type.split("/")
-      assert event_type in EVENTS[EventName.schema.enumerants[event]]
-      assert event_type != ET.NO_ENTRY
