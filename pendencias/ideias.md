@@ -36,6 +36,10 @@ Rotas para estudo:
 - [ ] **"Initial Max Speed" não faz nada no MK4.** O ajuste do openpilot aparece nas telas, mas a velocidade inicial segue a do carro. Esconder ou usar.
 - [ ] **Toque leve com o ACC ligado, no Flex.** Hoje desliga o ACC e deixa só a direção; com o carro parado, o freio solta. Decisão do Gustavo: manter ou ignorar o toque com o carro parado.
 - [ ] **Flex, detalhes de baixa prioridade.** (a) Engatar o ACC com o pé no acelerador só mostra o ícone no painel depois de soltar o pedal. (b) Se um frame da alavanca se perder entre o panda e o openpilot durante um toque leve, o openpilot segue com o ACC e o panda não deixa mais acelerar nem frear, sem aviso. Em 479 puxões gravados, nenhum frame se perdeu.
+- [ ] **Direção recusada com a mão leve no volante.** Se a EPS para de obedecer com torque entre 80 e 130, o openpilot fica engatado sem esterçar e sem avisar, porque trata a mão como motorista no comando (`interface.py`, `mk4_rearm.py`). Opção: avisar depois de 5 s, mesmo com a mão. Decidir, porque cria um aviso novo para quem dirige segurando o volante.
+- [ ] **Aviso de que o motorista assumiu.** Depois de assumir numa curva, nada na tela diz que o openpilot só volta a esterçar com o volante a menos de 30°.
+- [ ] **Parada longa e freio de estacionamento.** O openpilot repõe o `SPEED_REAL` que a câmera zera quando desiste de segurar o carro. Se o carro usa esse zero para puxar o freio de estacionamento, ele deixa de puxar. Ver no PHEV35 antes de mudar.
+- [ ] **`BRAKE_GAS_STATE` no panda.** O panda limita freio e gás, mas não confere os dois campos de estado do 0x143, que ligam a regeneração.
 - [ ] **Modo Flex.** Pronto no código e testado só em replay. Falta testar no carro, com o ACC do openpilot e com o original ([roteiro](../docs/VALIDACAO_PHEV35.md)).
 
 O fork segue o [checklist de port da comma](https://github.com/commaai/opendbc/blob/master/docs/CAR_PORTING_CHECKLIST.md), mesmo sem PR.

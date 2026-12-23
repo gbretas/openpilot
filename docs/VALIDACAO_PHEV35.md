@@ -40,7 +40,7 @@ Valores do PHEV19, dos [logs do Breno](../pendencias/logs-breno-phev19.md):
 | O quê | PHEV19 | Se o PHEV35 for diferente |
 |---|---|---|
 | CRC (xor) de 0xA1, 0xC7, 0xB5 bytes 24-31 e 0x13B bytes 0-7 e 40-47 | 2D, 22, FB, 7F, 1A | o openpilot não engata |
-| Contadores | 0 a 14 | o openpilot não engata |
+| Contadores | 0 a 14; no 0x13B, os dos bytes 7 e 47 sempre iguais | o openpilot não engata |
 | Freio: 0x120 e 0xB5 byte 27 bit 0 | mudam juntos, em até 30 ms | não passe da etapa 1 |
 | Câmera sem frear e sem acelerar (0x143) | `BRAKE_CMD` -41 e `GAS_CMD` 0 | rever o freio e o gás antes da etapa 3 |
 | ACC original segurando o carro parado | `BRAKE_CMD` até -81, `BRAKE_OR_GAS_REQ` 25, `CRUISE_STATE_2` 2 na maior parte do tempo | rever a parada antes da etapa 3 |

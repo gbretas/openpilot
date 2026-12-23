@@ -64,6 +64,7 @@ Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 | Dois puxões até o fim em 1 s | direção e ACC | direção e ACC |
 | Puxão até o fim, segurando 0,8 s | direção e ACC | volta ao que estava ligado antes de desligar |
 
+- **Segurar não religa depois de uma falha:** se o openpilot desengatar no meio do puxão, solte a alavanca e puxe de novo.
 - **Onde escolher:** no comma four, Settings → driving → **engage mode**. No comma 3X, Settings → Toggles → **Engage Mode**. Só aparece no MK4, não muda com o openpilot engatado e reinicia o openpilot se o carro estiver ligado. O carro sai no Padrão.
 - **Na tela, no Flex:** com só uma das partes ligada, o openpilot aparece como quando o motorista assume: volante branco em vez de verde no comma four, borda cinza no comma 3X.
 - **Toque leve com o ACC do openpilot ligado:** desliga o ACC e deixa só a direção. Com o carro parado por ele, **o freio solta**.
@@ -118,13 +119,13 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 - **Velocidade:** com o ACC do openpilot ligado, a velocidade escolhida nele aparece no painel do carro (0x2AB, byte 22).
 - **Mãos fora do volante:** enquanto o openpilot está engatado, o aviso do carro some (0x23D, byte 19). Quem vigia o motorista é a câmera do comma.
 - **Falha da direção elétrica (EPS):** quando ela para de seguir o pedido, o openpilot o solta por 0,3 s e pede de novo, até 3 vezes. Se não resolver em até 2,5 s, vira o aviso "Steering Assist Temporarily Unavailable" e o openpilot desengata.
-- **ACC original:** o mesmo puxão da alavanca liga o ACC da câmera. Quando o openpilot desliga, ele cancela esse ACC também, inclusive com o carro parado por ele.
+- **ACC original:** o mesmo puxão da alavanca liga o ACC da câmera. Quando o openpilot desliga, ele cancela esse ACC também, inclusive com o carro parado por ele. Com alpha longitudinal ligado, cancela também 0,5 s depois de um puxão que o openpilot recusou.
 - **A câmera largou o ACC:** o openpilot freia por meio do ACC original. Se a câmera o desliga sozinha, o carro continua aceitando o gás do openpilot e **ignora o freio**. Depois de 0,5 s assim, com o carro andando e sem pressão no freio, o openpilot desengata tudo com o aviso "Cruise Fault: Restart the Car". **Freie você.** Não precisa religar o carro: dá para engatar de novo. Nos logs do PHEV19 isso aconteceu 24 vezes em 3,5 h.
 - **Freio de estacionamento:** o carro não informa, então o openpilot não sabe se está puxado.
 
 ## O que o panda confere e limita
 
-- **CRC e contador** de tudo que ele usa do carro, incluindo as rodas traseiras. A exceção é o freio 0x120 do MK4, que não tem nenhum dos dois: por isso o panda também lê o freio no 0xB5, que tem.
+- **CRC e contador** de tudo que ele usa do carro, incluindo as rodas traseiras, cujo contador tem de andar junto com o das dianteiras. A exceção é o freio 0x120 do MK4, que não tem nenhum dos dois: por isso o panda também lê o freio no 0xB5, que tem.
 - **Freio e gás no MK4:** solto é `BRAKE_CMD` -41 e o panda aceita até 66 contagens a partir daí. Sem gás é `GAS_CMD` 0, e o máximo é 3192 (2 m/s² no PHEV19).
 - **Nunca juntos:** gás só com `BRAKE_OR_GAS_REQ` 12; freio só com 13 ou 25 (segurar parado). Desligado, só passa o quadro ocioso.
 - **Direção:** até 360°, com passo e aceleração lateral limitados pela velocidade.
