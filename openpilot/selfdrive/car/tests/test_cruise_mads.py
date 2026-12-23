@@ -1,9 +1,4 @@
-"""MADS-lite set-speed initialization (card.py -> GwmVCruiseHelper.should_initialize).
-
-Lat-only keeps carControl.enabled true, so the upstream "initialize on the enabled rising edge" never
-fires when a detent press later adds ACC. These drive the helper the way card.py does, frame by frame,
-without acados (test_cruise_speed.py pulls in the long MPC).
-"""
+"""The set speed when a detent adds ACC to steering only"""
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.car.gwm_cruise import LONG_ENGAGE_WINDOW
 from openpilot.selfdrive.car.tests.gwm_cruise_sim import ButtonType, CardSim, make_cp
@@ -34,8 +29,6 @@ class TestCruiseMads(OpenpilotTestCase):
     assert _lat_only_then_detent(CardSim(make_cp()), lag=LONG_ENGAGE_WINDOW + 5) == 30
 
   def test_detent_with_the_gas_held_initializes_on_release(self):
-    # full review 2026-11-22: lat-only at 30, accelerate by foot to 100, pull the detent with the pedal still down and
-    # lift 1 s later. gasPressedOverride holds longActive off until the lift, so the window must wait for it.
     sim = CardSim(make_cp())
     sim.step(30, False, False)
     sim.step(30, True, False)

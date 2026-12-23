@@ -5,9 +5,7 @@ from openpilot.selfdrive.controls.lib.latcontrol import LatControl
 
 # TODO This is speed dependent
 STEER_ANGLE_SATURATION_THRESHOLD = 2.5  # Degrees
-# GWM MK4: the fixed 2.5 deg is ~0.3 m/s^2 of lateral accel at 30-60 kph, where the EPS routinely trails
-# by that much for ~1 s (routes 107/109: 37% of active time). Require the angle error to also be worth
-# this much lateral accel, so low-speed tracking lag doesn't read as "turn exceeds limit".
+# the MK4 EPS trails by more than that at low speed without being saturated
 GWM_SATURATION_LAT_ACCEL = 0.6  # m/s^2
 
 

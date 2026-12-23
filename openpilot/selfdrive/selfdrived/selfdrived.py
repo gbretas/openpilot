@@ -135,7 +135,7 @@ class SelfdriveD:
     self.dm_uncertain_alerted = False
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
-    self.mads = MadsSelfdrived() if uses_h6_mads(self.CP) else None
+    self.mads = MadsSelfdrived() if uses_h6_mads(self.CP) else None  # H6 MK4 only
 
     # Determine startup event
     self.startup_event = EventName.startup if build_metadata.openpilot.comma_remote and build_metadata.tested_channel else EventName.startupMaster
@@ -542,9 +542,7 @@ class SelfdriveD:
 
   def alert_sound(self):
     alert = self.AM.current_alert
-    if self.mads is None:  # H6 MK4 only
-      return alert.audible_alert
-    return gwm_alert_sound(alert.alert_type, alert.audible_alert)
+    return alert.audible_alert if self.mads is None else gwm_alert_sound(alert.alert_type, alert.audible_alert)
 
   def publish_selfdriveState(self, CS):
     # selfdriveState

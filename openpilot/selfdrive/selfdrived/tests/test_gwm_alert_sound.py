@@ -39,7 +39,6 @@ def _dm_sm(lockout=False, until_restart=False):
 
 class TestGwmAlertSound(OpenpilotTestCase):
   def test_driver_monitoring_is_never_silent(self):
-    # Astra review: v1.0's always-on DM (sleep warning, lockouts) keeps its sounds under the H6 policy
     for sm in (_dm_sm(), _dm_sm(lockout=True), _dm_sm(lockout=True, until_restart=True)):
       sd = _sd()
       alert = cast(Any, EVENTS[EventName.tooDistracted][ET.NO_ENTRY])(SimpleNamespace(brand="gwm"), SimpleNamespace(), sm, False, 0, None)
@@ -51,7 +50,6 @@ class TestGwmAlertSound(OpenpilotTestCase):
     self.assertEqual(AudibleAlert.prompt, _sound(_sd(), EventName.sleepWarning, ET.PERMANENT))
 
   def test_sleep_warning_wins_over_a_silenced_stalk_event(self):
-    # a stalk UP (silenced) in the frame the sleep warning fires: the warning is the alert shown, and it beeps
     sd = _sd()
     alerts = []
     for event, et in ((EventName.buttonCancel, ET.USER_DISABLE), (EventName.sleepWarning, ET.PERMANENT)):
@@ -74,7 +72,7 @@ class TestGwmAlertSound(OpenpilotTestCase):
     assert _sound(_sd(), EventName.steerSaturated, ET.WARNING) == AudibleAlert.none
 
   def test_refused_engage_always_beeps(self):
-    # silence reads as "engaged", so no refusal may be muted -- including for the silenced event names
+    # silence reads as engaged
     for event in (EventName.buttonEnable, EventName.buttonCancel, EventName.parkBrake, EventName.wrongCarMode,
                   EventName.reverseGear, EventName.doorOpen):
       if ET.NO_ENTRY in EVENTS[event]:
@@ -89,7 +87,6 @@ class TestGwmAlertSound(OpenpilotTestCase):
     assert _sound(_sd(), EventName.steerTempUnavailableSilent, ET.WARNING) == AudibleAlert.prompt
 
   def test_other_cars_unchanged(self):
-    # MK3 is GWM too, but runs pcmCruise (no MADS-lite): stock sounds
     for brand in ("gwm", "toyota"):
       assert _sound(_sd(h6_mk4=False, brand=brand), EventName.buttonEnable, ET.ENABLE) == AudibleAlert.engage
       assert _sound(_sd(h6_mk4=False, brand=brand), EventName.buttonCancel, ET.USER_DISABLE) == AudibleAlert.disengage

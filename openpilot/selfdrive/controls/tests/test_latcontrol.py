@@ -56,7 +56,6 @@ class TestLatControl(OpenpilotTestCase):
     CI = CarInterface(CP)
     VM = VehicleModel(CP)
     controller = LatControlAngle(CP.as_reader(), CI, DT_CTRL)
-    # low speed: lat-accel equivalent dominates; highway: falls back to the fixed 2.5 deg floor
     assert controller.saturation_threshold(10 / 3.6, VM) > 2 * STEER_ANGLE_SATURATION_THRESHOLD
     assert controller.saturation_threshold(60 / 3.6, VM) > controller.saturation_threshold(100 / 3.6, VM)
     assert controller.saturation_threshold(150 / 3.6, VM) == STEER_ANGLE_SATURATION_THRESHOLD
