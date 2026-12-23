@@ -1,13 +1,50 @@
-from openpilot.common.test import OpenpilotTestCase
-from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_MIN, V_CRUISE_UNSET
-from openpilot.selfdrive.car.gwm_cruise import GAS_SET_SPEED_MARGIN
-from openpilot.selfdrive.car.tests.gwm_cruise_sim import ButtonType, CardSim, make_cp
+from typing import Any, cast
+from unittest import mock
 
+from opendbc.car import gen_empty_fingerprint
+from opendbc.car.car_helpers import interfaces
+from opendbc.car.gwm.values import CAR as GWM
+from opendbc.car.structs import car
+from opendbc.car.toyota.values import CAR as TOYOTA
+from openpilot.common.constants import CV
+from openpilot.common.test import OpenpilotTestCase
+from openpilot.selfdrive.car.card import Car
+from openpilot.selfdrive.car.cruise import V_CRUISE_INITIAL, V_CRUISE_MAX, V_CRUISE_MIN, V_CRUISE_UNSET
+from openpilot.selfdrive.car.gwm_cruise import GAS_SET_SPEED_MARGIN
+
+ButtonEvent = car.CarState.ButtonEvent
+ButtonType = car.CarState.ButtonEvent.Type
 UP, DOWN = ButtonType.accelCruise, ButtonType.decelCruise
 
 
+class CardSim:
+  """card with the car's CAN and carControl stubbed out"""
+  def __init__(self, platform=GWM.GWM_HAVAL_H6_MK4, is_metric=True):
+    CI = interfaces[platform]
+    CP = CI.get_params(platform, gen_empty_fingerprint(), [], True, False, False)
+    CP.pcmCruise = False
+    with mock.patch("openpilot.selfdrive.car.card.Params"):
+      self.card = Car(CI=CI(CP), RI=mock.Mock())
+    self.card.CI = cast(Any, mock.Mock(update=lambda _: self.CS))
+    self.card.sm = mock.MagicMock()
+    self.card.sm.__getitem__.side_effect = lambda _: self.CC
+    self.card.is_metric = is_metric
+    self.card.initial_cruise_speed = V_CRUISE_INITIAL
+
+  def step(self, kph, enabled, long_active, buttons=(), gas=False, n=1, available=True):
+    for _ in range(n):
+      self.CS = car.CarState(vEgo=kph * CV.KPH_TO_MS, gasPressed=gas, cruiseState={"available": available})
+      self.CS.buttonEvents = [ButtonEvent(type=t, pressed=p) for t, p in buttons]
+      self.CC = car.CarControl.new_message(enabled=enabled, longActive=long_active)
+      with mock.patch("openpilot.cereal.messaging.drain_sock_raw", return_value=[]):
+        self.card.state_update()
+      self.card.CC_prev, self.card.CS_prev = self.CC, self.CS
+    assert self.CS.vCruise == self.CS.vCruiseCluster
+    return self.CS.vCruise
+
+
 def _engaged_at(kph, **kwargs):
-  sim = CardSim(make_cp(**kwargs))
+  sim = CardSim(**kwargs)
   sim.step(kph, False, False)
   assert sim.step(kph, True, True, n=10) == kph
   return sim
@@ -78,7 +115,7 @@ class TestGwmWheel(OpenpilotTestCase):
       assert _wheel(_engaged_at(start), start, DOWN) == down
 
   def test_steps_in_kph_with_imperial_units(self):
-    sim = CardSim(make_cp(), is_metric=False)
+    sim = CardSim(is_metric=False)
     sim.step(60, False, False)
     sim.step(60, True, True)
     assert _wheel(sim, 60, UP) == 65
@@ -108,7 +145,7 @@ class TestGwmWheel(OpenpilotTestCase):
 
 class TestGwmEngage(OpenpilotTestCase):
   def test_engages_at_30_at_least(self):
-    sim = CardSim(make_cp())
+    sim = CardSim()
     sim.step(14, False, False)
     assert sim.step(14, True, True) == 30
 
@@ -119,15 +156,19 @@ class TestGwmEngage(OpenpilotTestCase):
     assert sim.step(40, True, True) == 40
 
   def test_click_in_flight_does_not_move_the_new_set_speed(self):
-    sim = CardSim(make_cp())
-    sim.step(50, True, False, n=5)
-    sim.step(50, True, False, buttons=[(DOWN, True)])
-    sim.step(50, True, False, n=10)
-    sim.step(50, True, False, buttons=[(ButtonType.setCruise, True)])
+    sim = _engaged_at(80)
+    sim.step(80, True, True, buttons=[(DOWN, True)])
+    sim.step(50, False, False, n=10)
     assert sim.step(50, True, True, n=60) == 50
 
+  def test_only_an_engage_sets_the_current_speed(self):
+    sim = _engaged_at(80)
+    assert sim.step(95, True, True, buttons=[(ButtonType.setCruise, True), (ButtonType.setCruise, False)], n=5) == 80
+    sim.step(95, False, False)
+    assert sim.step(95, True, True) == 95
+
   def test_set_speed_stays_after_disengaging(self):
-    sim = CardSim(make_cp())
+    sim = CardSim()
     assert sim.step(0, False, False, available=False) == V_CRUISE_UNSET  # nothing set yet
     sim.step(80, False, False)
     sim.step(80, True, True)
@@ -137,16 +178,16 @@ class TestGwmEngage(OpenpilotTestCase):
 
 class TestOtherCars(OpenpilotTestCase):
   def test_upstream_set_speed(self):
-    sim = _engaged_at(80, brand="toyota")
+    sim = _engaged_at(80, platform=TOYOTA.TOYOTA_COROLLA_TSS2)
     _press_gas(sim, 110)
     assert sim.step(110, True, False) == 80
     assert sim.step(110, False, False, available=False) == V_CRUISE_UNSET
 
-    sim = _engaged_at(50, brand="toyota")
+    sim = _engaged_at(50, platform=TOYOTA.TOYOTA_COROLLA_TSS2)
     for _ in range(10):
-      _wheel(sim, 50, DOWN)
-    assert sim.h.v_cruise_kph == V_CRUISE_MIN
+      v_cruise = _wheel(sim, 50, DOWN)
+    assert v_cruise == V_CRUISE_MIN
 
   def test_upstream_overlapping_clicks(self):
     # upstream ends the frame on a long press release, so the DOWN is lost
-    assert _overlapping_up_down(_engaged_at(60, brand="toyota"), 60) == 65
+    assert _overlapping_up_down(_engaged_at(60, platform=TOYOTA.TOYOTA_COROLLA_TSS2), 60) == 65

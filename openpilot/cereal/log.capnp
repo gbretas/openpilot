@@ -2655,7 +2655,7 @@ struct Event {
     # DON'T change the ID (e.g. @107)
     # DON'T change which struct it points to
     customReserved0 @107 :Custom.CustomReserved0;
-    madsState @108 :Custom.MadsState;
+    customReserved1 @108 :Custom.CustomReserved1;
     gwmLatState @109 :Custom.GwmLatState;
     customReserved3 @110 :Custom.CustomReserved3;
     customReserved4 @111 :Custom.CustomReserved4;

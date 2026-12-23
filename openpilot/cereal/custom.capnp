@@ -13,19 +13,7 @@ $Cxx.namespace("cereal");
 struct CustomReserved0 @0x81c2f05a394cf4af {
 }
 
-# H6 MK4 engagement, from selfdrived
-struct MadsState @0xaedffd8f31e7b55d {
-  longEnabled @0 :Bool;       # engaged with ACC, not steering only
-  mismatch @2 :Bool;          # engaged with no panda allowing controls
-  mismatchFrames @3 :UInt16;  # consecutive frames of it
-
-  overrideSourceDEPRECATED @1 :OverrideSourceDEPRECATED;
-
-  enum OverrideSourceDEPRECATED {
-    none @0;
-    brake @1;
-    lateralOnly @2;
-  }
+struct CustomReserved1 @0xaedffd8f31e7b55d {
 }
 
 # H6 MK4: why steering is not applied while engaged, from card

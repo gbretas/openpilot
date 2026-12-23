@@ -1,16 +1,11 @@
-"""H6 MK4: no sound for what the driver just did on the stalk, nor for the advisory "turn exceeds limit"."""
 from openpilot.cereal import log
+from openpilot.selfdrive.selfdrived.events import Alert
 
 AudibleAlert = log.SelfdriveState.AudibleAlert
 
-SILENT_ALERT_TYPES = frozenset({
-  "buttonEnable/enable",
-  "buttonCancel/userDisable",
-  "steerSaturated/warning",
-})
+# what the driver just did on the stalk, and an advisory
+SILENT_ALERT_TYPES = ("buttonEnable/enable", "buttonCancel/userDisable", "steerSaturated/warning")
 
 
-def gwm_alert_sound(alert_type: str, sound):
-  if alert_type in SILENT_ALERT_TYPES:
-    return AudibleAlert.none
-  return sound
+def gwm_alert_sound(alert: Alert):
+  return AudibleAlert.none if alert.alert_type in SILENT_ALERT_TYPES else alert.audible_alert

@@ -17,11 +17,12 @@ from opendbc.car.can_definitions import CanData, CanRecvCallable, CanSendCallabl
 from opendbc.car.carlog import carlog
 from opendbc.car.fw_versions import ObdCallback
 from opendbc.car.car_helpers import get_car, interfaces
+from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
-from openpilot.selfdrive.car.gwm_cruise import v_cruise_helper
+from openpilot.selfdrive.car.cruise import VCruiseHelper
+from openpilot.selfdrive.car.gwm_cruise import GwmVCruiseHelper
 from openpilot.selfdrive.car.gwm_lat_state import GwmLatStatePublisher
-from openpilot.selfdrive.selfdrived.mads_h6 import uses_h6_mads
 
 REPLAY = "REPLAY" in os.environ
 
@@ -152,10 +153,9 @@ class Car:
     self.params.put("CarParamsCache", cp_bytes)
     self.params.put("CarParamsPersistent", cp_bytes)
 
-    self.v_cruise_helper = v_cruise_helper(self.CP)
-
-    # H6 MK4 only
-    self.gwm_lat_state = GwmLatStatePublisher(self.CI) if uses_h6_mads(self.CP) and not self.CP.passive else None
+    h6_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
+    self.v_cruise_helper = GwmVCruiseHelper(self.CP) if h6_mk4 else VCruiseHelper(self.CP)
+    self.gwm_lat_state = GwmLatStatePublisher(self.CI) if h6_mk4 and not self.CP.passive else None
 
     self.is_metric = self.params.get_bool("IsMetric")
     self.initial_cruise_speed = self.params.get("InitialCruiseSpeedKph", return_default=True)
@@ -186,10 +186,10 @@ class Car:
     if can_rcv_valid and REPLAY:
       self.can_log_mono_time = messaging.log_from_bytes(can_strs[0]).logMonoTime
 
-    CC = self.sm['carControl']
-    self.v_cruise_helper.update_v_cruise(CS, CC.enabled, self.is_metric)
-    self.v_cruise_helper.update_gas_set_speed(CS, CC.enabled, CC.longActive, self.CC_prev.longActive)
-    if self.v_cruise_helper.should_initialize(CS, CC.enabled, self.CC_prev.enabled, CC.longActive, self.CC_prev.longActive):
+    self.v_cruise_helper.update_v_cruise(CS, self.sm['carControl'].enabled, self.is_metric)
+    if isinstance(self.v_cruise_helper, GwmVCruiseHelper):
+      self.v_cruise_helper.update_gas_set_speed(CS, self.sm['carControl'])
+    if self.sm['carControl'].enabled and not self.CC_prev.enabled:
       # Use CarState w/ buttons from the step selfdrived enables on
       self.v_cruise_helper.initialize_v_cruise(self.CS_prev, self.initial_cruise_speed)
 

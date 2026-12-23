@@ -6,6 +6,7 @@ import threading
 import openpilot.cereal.messaging as messaging
 
 from openpilot.cereal import log
+from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.structs import car
 from openpilot.cereal.visionipc import VisionStreamType
 from msgq.visionipc import VisionIpcClient
@@ -22,8 +23,8 @@ from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
-from openpilot.selfdrive.selfdrived.mads_h6 import MadsSelfdrived, uses_h6_mads
 from openpilot.selfdrive.selfdrived.gwm_alert_sound import gwm_alert_sound
+from openpilot.selfdrive.selfdrived.gwm_mismatch import GwmMismatch
 
 from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware import HARDWARE
@@ -135,7 +136,8 @@ class SelfdriveD:
     self.dm_uncertain_alerted = False
     self.state_machine = StateMachine()
     self.rk = Ratekeeper(100, print_delay_threshold=None)
-    self.mads = MadsSelfdrived() if uses_h6_mads(self.CP) else None  # H6 MK4 only
+    self.h6_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
+    self.gwm_mismatch = GwmMismatch()
 
     # Determine startup event
     self.startup_event = EventName.startup if build_metadata.openpilot.comma_remote and build_metadata.tested_channel else EventName.startupMaster
@@ -262,8 +264,8 @@ class SelfdriveD:
         (CS.regenBraking and (not self.CS_prev.regenBraking or not CS.standstill)):
         self.events.add(EventName.pedalPressed)
 
-      if self.mads is not None:
-        self.mads.add_events(self.events, CS, self.sm['pandaStates'], self.enabled)
+      if self.h6_mk4:
+        self.gwm_mismatch.update(self.events, self.sm['pandaStates'], self.enabled)
 
       # Audible alert when stock cruise was already on at startup, since openpilot will cancel it
       if not self.startup_cruise_checked:
@@ -540,10 +542,6 @@ class SelfdriveD:
     self.AM.add_many(self.sm.frame, alerts)
     self.AM.process_alerts(self.sm.frame, clear_event_types)
 
-  def alert_sound(self):
-    alert = self.AM.current_alert
-    return alert.audible_alert if self.mads is None else gwm_alert_sound(alert.alert_type, alert.audible_alert)
-
   def publish_selfdriveState(self, CS):
     # selfdriveState
     ss_msg = messaging.new_message('selfdriveState')
@@ -560,7 +558,7 @@ class SelfdriveD:
     ss.alertSize = self.AM.current_alert.alert_size
     ss.alertStatus = self.AM.current_alert.alert_status
     ss.alertType = self.AM.current_alert.alert_type
-    ss.alertSound = self.alert_sound()
+    ss.alertSound = gwm_alert_sound(self.AM.current_alert) if self.h6_mk4 else self.AM.current_alert.audible_alert
     ss.alertHudVisual = self.AM.current_alert.visual_alert
 
     self.pm.send('selfdriveState', ss_msg)
@@ -581,9 +579,6 @@ class SelfdriveD:
     self.update_alerts(CS)
 
     self.publish_selfdriveState(CS)
-
-    if self.mads is not None:
-      self.mads.end_frame(self.enabled)
 
     self.CS_prev = CS
 

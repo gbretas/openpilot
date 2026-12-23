@@ -2,12 +2,13 @@ from unittest import mock
 
 import raylib_nb as rl
 
+from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.structs import car
 from openpilot.cereal import log
 from openpilot.common.test import OpenpilotTestCase
 
-MK4 = car.CarParams(brand="gwm", pcmCruise=False)
-TOYOTA = car.CarParams(brand="toyota", pcmCruise=False)
+MK4 = car.CarParams(carFingerprint=GWM.GWM_HAVAL_H6_MK4)
+MK3 = car.CarParams(carFingerprint=GWM.GWM_HAVAL_H6)
 
 
 class _SM(dict):
@@ -62,7 +63,7 @@ class TestHudSetSpeed(OpenpilotTestCase):
     assert self._shown(MK4, [(80, True, 5), (80, True, 5)], personality=relaxed) == {"80", "MAX"}
 
   def test_other_cars_flash_it(self):
-    for CP in (TOYOTA, None):
+    for CP in (MK3, None):
       assert self._shown(CP, [(255, False, 5)]) == set()
       assert self._shown(CP, [(255, False, 5), (80, True, 1)]) == {"80", "MAX"}
       assert self._shown(CP, [(255, False, 5), (80, True, 5)]) == set()

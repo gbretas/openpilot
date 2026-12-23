@@ -2,8 +2,8 @@ import math
 import numpy as np
 import raylib_nb as rl
 from dataclasses import dataclass
+from opendbc.car.gwm.values import CAR as GWM
 from openpilot.common.constants import CV
-from openpilot.selfdrive.selfdrived.mads_h6 import uses_h6_mads
 from openpilot.selfdrive.ui.mici.onroad import DIMMED_ICON_ALPHA, glow_highlight_texture
 from openpilot.selfdrive.ui.mici.onroad.confidence_ball import SHADOW_ALPHA, SHADOW_OFFSET, SHADOW_SIGMA
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, lerp_color
@@ -143,7 +143,7 @@ class HudRenderer(Widget):
   def _update_state(self) -> None:
     """Update HUD state based on car state and controls state."""
     sm = ui_state.sm
-    self._always_show_set_speed = ui_state.CP is not None and uses_h6_mads(ui_state.CP)
+    self._always_show_set_speed = ui_state.CP is not None and ui_state.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
     personality = str(sm['selfdriveState'].personality) if ui_state.received_since_started("selfdriveState") else ''
     if self._personality and personality != self._personality:
       self._set_speed_changed_time = rl.get_time()
