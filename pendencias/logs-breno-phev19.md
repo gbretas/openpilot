@@ -232,6 +232,41 @@ Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
 - O fork editou 75.632 de 127.586 frames do 0x2AB, com CRC certo e MAC inválido.
 - **O que o painel desenha com MAC inválido não aparece em rlog.** As mensagens de commit do fork dizem que 1 traço de distância esconde o set speed e que por isso ele manda no mínimo 2. É relato, não medição.
 
+### Curvas em estrada
+
+81 curvas com entrada a 60 km/h ou mais e pico de pelo menos 1,5 m/s². Aceleração lateral conferida com o giroscópio (razão mediana 0,99). Em 66 delas quem controlava a velocidade era o motorista ou o ACC original; com o ACC do openpilot foram 12, todas com o autospeed desligado.
+
+| Entrada | Curvas | Queda até o pico | Pico lateral (mediana / máximo) | Desaceleração | Pedido mínimo do modelo |
+|---|---|---|---|---|---|
+| 60-80 km/h | 31 | nenhuma | 2,0 / 4,3 m/s² | 0 | -0,21 m/s² |
+| 80-100 km/h | 44 | 4 km/h | 2,6 / 4,1 m/s² | -0,8 m/s² | -0,34 m/s² |
+| 100 km/h ou mais | 6 | 11 km/h | 2,5 / 4,0 m/s² | -1,0 m/s² | -0,36 m/s² |
+
+As 6 mais rápidas, todas sem o ACC do openpilot:
+
+| Antes → no pico | Pico lateral | Raio | Começou a reduzir | Desaceleração máxima |
+|---|---|---|---|---|
+| 131 → 112 km/h | 2,4 m/s² | 398 m | 9,8 s antes da curva | -0,8 m/s² |
+| 128 → 117 km/h | 4,0 m/s² | 267 m | 3,4 s antes | -1,0 m/s² |
+| 107 → 96 km/h | 2,4 m/s² | 293 m | 10 s antes | -0,7 m/s² |
+| 106 → 84 km/h | 3,8 m/s² | 142 m | 2,0 s depois de entrar | -2,6 m/s² |
+| 105 → 101 km/h | 2,5 m/s² | 310 m | 2,2 s depois | -1,0 m/s² |
+| 101 → 90 km/h | 2,1 m/s² | 297 m | 1,4 s depois | -1,1 m/s² |
+
+O openpilot não segura as de 3,8 e 4,0 m/s²: o limite dele é 3,0. O que o port faz nessas curvas: [notas](../docs/HAVAL_H6_NOTES.md#curva-em-estrada).
+
+### Distância do ACC original
+
+O 0x2AB traz a distância até o carro da frente: 12 bits a partir do bit mais alto do byte 37, em 1/16 m. Correlação de 0,97 com a visão.
+
+| ACC original, velocidade constante | 20 km/h | 40 km/h | 60 km/h | Parado |
+|---|---|---|---|---|
+| 1 traço | 15,0 m | 20,5 m | 30,5 m | 3,0 m (22 paradas) |
+| 2 traços | 13,5 m (só 5 s) | 23,0 m | 34,0 m | sem dado |
+
+- Base: 35, 54 e 51 s com 1 traço; 5, 23 e 24 s com 2. Com 3 e 4 traços o ACC original nunca foi usado.
+- A 60 km/h, o nosso 1 traço fica a 26 m e o 3 a 34 m. Parado, ficamos a uns 5 m.
+
 ## 9. PHEV19 × PHEV35: conferir com rotas do PHEV35
 
 1. **Identificação:** comparar com os dois fingerprints, em várias partidas: o conjunto muda de um PHEV19 para outro e, no mesmo carro, entre partidas.

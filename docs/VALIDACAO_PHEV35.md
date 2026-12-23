@@ -74,7 +74,7 @@ Só com tudo certo: reta a 60-80 km/h sem trânsito perto e, por último, curvas
 
 Ligue **alpha longitudinal**. O próprio openpilot avisa que isso pode desligar a frenagem automática de emergência (AEB) do carro, e o panda limita a força do freio: em emergência, conte só com o seu pé.
 
-- Ele **para sozinho em sinal vermelho, sai no verde e reduz em curva**. Nos itens 1 a 3, escolha trechos sem semáforo.
+- Ele **para sozinho em sinal vermelho, sai no verde e reduz um pouco em curva**. Em curva de estrada, [reduza você](HAVAL_H6_NOTES.md#curva-em-estrada). Nos itens 1 a 3, escolha trechos sem semáforo.
 - Faça a etapa inteira com o **autospeed ligado**, como vem. Desligado, ele [não para no sinal nem reduz em curva](HAVAL_H6_NOTES.md#autospeed): só teste depois, com o pé pronto para frear.
 - "Cruise Fault" com o carro andando: a câmera largou o ACC e o carro não freia mais pelo openpilot. **Freie você.** Anote a hora.
 
@@ -101,6 +101,10 @@ Faça as etapas 2 e 3 inteiras no **Padrão** antes. Depois troque para **Flex**
 ## Etapa 4: viagem
 
 Rodovia, de dia, tempo bom, com parada a cada hora para anotar o que aconteceu.
+
+1. Comece a 80 km/h. Suba para 100 e depois para 110-120 só depois de uma viagem sem problema em cada velocidade.
+2. Antes de cada curva, reduza você, no pedal ou na alavanca. Não espere o openpilot.
+3. Guarde as rotas com o **autospeed ligado** acima de 100 km/h: são as que faltam para melhorar a [redução em curva](../pendencias/ideias.md#código).
 
 - **Critério de saída:** duas viagens de 1 h ou mais sem desengate inesperado, sem alerta de falha e sem precisar corrigir a direção.
 - **Pare se:** acontecer qualquer evento das etapas anteriores. Dirija sem o openpilot em chuva forte, obra ou faixa apagada.

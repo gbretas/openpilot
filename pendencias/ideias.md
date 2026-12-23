@@ -32,7 +32,11 @@ Rotas para estudo:
 - [ ] **Parada e arrancada.** Já seguem o ACC original e a `gwm-v1.0` do nGoline nos logs. Falta validar no carro: parada, espera, saída e subida.
 - [ ] **Direção abaixo de 30 km/h: teste A/B.** Os logs não sustentam mudar os limites. No carro, comparar o atual com `MK4_ANGLE_RATE_LOW` 1,0 e `MK4_ANGLE_ERROR_MAX` 6,0: as mesmas 4 curvas fechadas, 10 passagens com cada um. O panda aceita os dois sem mudança. Não mexer no filtro.
 - [ ] **Gás de cruzeiro em alta.** 192 contagens seguram uns 40 km/h; a 100 km/h são cerca de 400. O integrador cobre a diferença. Só mexer se o carro perder velocidade em alta.
-- [ ] **Reduzir em curva com o autospeed desligado (SCC-V do Breno).** O [interruptor do autospeed](../docs/HAVAL_H6_NOTES.md#autospeed) não depende dele, então não foi portado. Nos logs do Breno estava desligado em todas as rotas. Só faz sentido se o autospeed for usado desligado.
+- [ ] **Reduzir antes em curva de estrada (SCC-V).** Hoje a redução é [pequena e tardia](../docs/HAVAL_H6_NOTES.md#curva-em-estrada). O ramo `mk4-sccv-curve-brake` do repositório do Breno, escrito pelo Marco sobre o sunnypilot, começa a 1,3 m/s² e pede até -1,0.
+  - **Nos mesmos logs** (14 curvas acima de 80 km/h e 2,8 m/s²): ele agiria nas 14, 9,3 s antes do ponto mais fechado (mediana). O `curve_speed.py` agiria em 5, 1,2 s antes.
+  - **Freada à toa:** 13,6 s acima de -0,2 m/s² em 20,4 min sem curva. Só 1,6 min desses são acima de 100 km/h: é pouco para liberar.
+  - **Por que não veio:** foi feito para o planejador antigo, nunca aparece ligado nos logs e age em curva comum, a 1,3 m/s².
+  - **O que aproveitar:** medir a curva pela velocidade atual, frear antes dela e soltar aos poucos. Primeiro gravar rotas do PHEV35 acima de 100 km/h, depois simular, e só então testar no carro, desligado por padrão.
 - [ ] **"Initial Max Speed" não faz nada no MK4.** O ajuste do openpilot aparece nas telas, mas a velocidade inicial segue a do carro. Esconder ou usar.
 - [ ] **Toque leve com o ACC ligado, no Flex.** Hoje desliga o ACC e deixa só a direção; com o carro parado, o freio solta. Decisão do Gustavo: manter ou ignorar o toque com o carro parado.
 - [ ] **Flex, detalhes de baixa prioridade.** (a) Engatar o ACC com o pé no acelerador só mostra o ícone no painel depois de soltar o pedal. (b) Se um frame da alavanca se perder entre o panda e o openpilot durante um toque leve, o openpilot segue com o ACC e o panda não deixa mais acelerar nem frear, sem aviso. Em 479 puxões gravados, nenhum frame se perdeu.
