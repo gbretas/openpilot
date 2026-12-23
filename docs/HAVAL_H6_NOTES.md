@@ -30,7 +30,7 @@ Os valores no código vieram do PHEV19 2026/27: os carros do Marco, do Breno e d
 |---|---|---|
 | Firmware | `0x7e0`: `3612100XEB83000 / S013A01XKN34003` (`opendbc/car/gwm/fingerprints.py`) | pendente |
 | Fingerprint CAN | dois, de 71 e 78 IDs (`fingerprints.py`): um PHEV19 difere do outro | pendente; comparar IDs e tamanhos |
-| Plataforma forçada | `launch_env.sh` exporta `FINGERPRINT=GWM_HAVAL_H6_MK4` e `SKIP_FW_QUERY=1`, porque nenhum módulo respondeu à consulta de firmware | tirar quando a consulta responder. Sem 0xB5 e 0xC7, que só o MK4 tem, o port entra em dashcam |
+| Identificação | automática, pelas mensagens CAN: 32 de 32 partidas do carro do Breno, sem forçar nada. A consulta de firmware vem antes e, sem resposta, atrasa cada partida em uns 9 s | se o conjunto de IDs for outro, o carro aparece como não reconhecido e o openpilot só grava, sem atuar. Aí falta acrescentar o fingerprint dele |
 | CAN IDs de controle | 0xA1, 0xB5, 0xC7, 0x120, 0x12B, 0x13B, 0x143, 0x147, 0x23D, 0x254, 0x2AB | pendente |
 | Massa | o opendbc atual não tem campo de massa; o que entra é a posição do centro de massa (`centerToFrontRatio` 0,420) | pendente |
 | Entre-eixos / steerRatio | 2,738 m / 18,0, repetidos no `gwm.h` (`GWM_ANGLE_STEERING_PARAMS`) | pendente; os dois lugares precisam bater |

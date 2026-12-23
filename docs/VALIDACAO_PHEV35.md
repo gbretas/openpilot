@@ -32,7 +32,8 @@ O ajuste continua valendo depois de reiniciar. O port entra sozinho em dashcam s
 2. Ligue o carro e confira no primeiro rlog que está em dashcam.
 3. Dirija normalmente com o ACC e a faixa originais. Em cada partida, espere uns 30 s parado antes de sair.
 4. Grave firmware, fingerprint e rotas conforme as [notas](HAVAL_H6_NOTES.md#como-capturar-do-phev35).
-5. Compare as rotas com a tabela abaixo.
+5. Se a tela disser que o carro não foi reconhecido, é o esperado: a plataforma não é forçada e o fingerprint do PHEV35 ainda não existe. O openpilot grava o CAN e não atua. Acrescente o fingerprint tirado dessas rotas, instale de novo e repita os itens 2 a 4 com o carro reconhecido.
+6. Compare as rotas com a tabela abaixo.
 
 Valores do PHEV19, dos [logs do Breno](../pendencias/logs-breno-phev19.md):
 
@@ -49,7 +50,7 @@ Valores do PHEV19, dos [logs do Breno](../pendencias/logs-breno-phev19.md):
   - 0xB5, 0xC7 e os outros IDs de controle presentes, com o mesmo tamanho do PHEV19;
   - velocidade, ângulo (sinal e escala), torque do motorista, freio, acelerador, marcha, portas, cinto, setas e ponto cego batendo com o que aconteceu;
   - alavanca com os cinco códigos conhecidos (0x0F, 0x4B, 0x5A, 0x2D, 0x3C);
-  - firmware e fingerprint salvos, calibração concluída.
+  - carro reconhecido em todas as partidas, sem forçar a plataforma; firmware e fingerprint salvos; calibração concluída.
 - **Pare se:** qualquer sinal divergir, principalmente freio, alavanca ou ângulo. Corrija antes de seguir.
 
 ## Etapa 2: só direção, com o ACC original

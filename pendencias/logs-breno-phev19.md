@@ -85,7 +85,7 @@ Todos os CRCs bateram em 100% dos frames. Poly 0x1D, primeiro byte do bloco sobr
 - 0xB5 (64 bytes) e 0xC7 (8 bytes) estão no bus 0 em 42 de 42 rotas. O bus 1 é vazio.
 - No bus 0 deste carro e fora do primeiro fingerprint: 0x348 e 0x461 (32 de 32 partidas); 0x1DA, 0x1ED, 0x1EE e 0x467 (10); 0x77A (11); 0x1E9 (4); 0x7BA (3).
 - No primeiro fingerprint (do carro do Marco, também PHEV19) e nunca vistos no do Breno: 0xF0 e 0x203. **Dois PHEV19 têm conjuntos diferentes.**
-- FW: nenhuma ECU respondeu e o VIN veio vazio em todas as rotas. **Os logs não permitem identificar por FW.**
+- FW: o fork força a plataforma e pula a consulta (`fingerprintSource` fixo, 0,0 s de consulta nas 32 partidas). **Os logs não dizem se este carro responde à consulta de firmware.**
 - Versões: openpilot 0.11.1, 0.11.2 e 1.0, fork do Breno da v1 à v18, comma "mici".
 
 ## 4. Replay no nosso código
@@ -211,5 +211,5 @@ Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
 - **AEB:** nenhum acionamento em 12,5 h, então não se sabe por qual mensagem ele freia. Com o longitudinal do openpilot ligado e inativo, o port zera qualquer pedido de freio da câmera no 0x143. Se o AEB usar o 0x143, ele não chega ao carro. **É o risco mais importante em aberto.**
 - **O nosso código dirigindo:** o replay prova leitura, segurança e formato das mensagens. Não prova conforto nem estabilidade em malha fechada.
 - **O que o motorista vê no painel** e por que a câmera larga o ACC sozinha.
-- **Identificação por FW.**
+- **Identificação por FW:** a consulta nunca foi feita.
 - **Qualquer coisa sobre o PHEV35.**

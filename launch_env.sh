@@ -11,7 +11,3 @@ if [ -z "$AGNOS_VERSION" ]; then
 fi
 
 export STAGING_ROOT="/data/safe_staging"
-
-# Haval H6 MK4: no ECU answers the FW query on this harness
-export FINGERPRINT=GWM_HAVAL_H6_MK4
-export SKIP_FW_QUERY=1

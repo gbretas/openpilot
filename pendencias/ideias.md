@@ -6,7 +6,7 @@ Ideias futuras ficam no [ROADMAP](../ROADMAP.md).
 
 - [ ] **Validar no carro** seguindo [VALIDACAO_PHEV35.md](../docs/VALIDACAO_PHEV35.md).
 - [ ] **Medir o que está pendente** na [tabela PHEV19 × PHEV35](../docs/HAVAL_H6_NOTES.md#phev19-onde-o-port-foi-feito--phev35-o-carro-do-gustavo).
-- [ ] **Identificação automática.** Descobrir por que a consulta de firmware volta vazia (endereços, barramentos, sem gerar erro no painel) e tirar a plataforma forçada do `launch_env.sh`. O carro deve ser reconhecido em partidas a frio repetidas, e um firmware desconhecido não pode cair numa plataforma incompatível.
+- [ ] **Fingerprint do PHEV35.** O `launch_env.sh` não força mais a plataforma. Se o carro não for reconhecido, acrescentar o fingerprint tirado das rotas dele, com várias partidas a frio. Ver também se ele responde à consulta de firmware: o carro do Marco não respondeu, e nos logs do Breno a consulta nunca foi feita.
 - [ ] **Rota de teste.** O MK4 não tem rota pública em `opendbc/car/tests/routes.py`. Subir uma do PHEV35 e fazer o `test_models.py` passar nela.
 
 ## Precisa de logs do MK4
