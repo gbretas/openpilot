@@ -68,6 +68,7 @@ class TestHudSetSpeed(OpenpilotTestCase):
   def test_mk4_flashes_a_new_follow_distance(self):
     assert self._shown(MK4, [(80, True, 5), (80, True, 1)], follow_distance=4) == {"4/4", "follow distance"}
     assert self._shown(MK4, [(80, True, 5), (80, True, 5)], follow_distance=4) == {"80", "MAX"}
+    assert self._shown(MK4, [(80, True, 5), (80, True, 1)], follow_distance=0) == {"80", "MAX"}  # none yet, on the next drive
 
   def test_other_cars_flash_it(self):
     for CP in (MK3, None):

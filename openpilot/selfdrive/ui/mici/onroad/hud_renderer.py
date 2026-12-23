@@ -153,7 +153,7 @@ class HudRenderer(Widget):
       self._changed_texts = (tr(personality), tr("driving personality"))
     self._personality = personality
     follow_distance = sm['gwmState'].followDistance if ui_state.received_since_started("gwmState") else 0
-    if self._follow_distance and follow_distance != self._follow_distance:
+    if self._follow_distance and follow_distance and follow_distance != self._follow_distance:
       self._set_speed_changed_time = rl.get_time()
       self._show_personality = True
       self._changed_texts = (f"{follow_distance}/4", tr("follow distance"))
