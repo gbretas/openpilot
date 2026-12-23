@@ -17,6 +17,7 @@ class GwmVCruiseHelper(VCruiseHelper):
   def __init__(self, CP):
     super().__init__(CP)
     self.gas_override = False
+    self.steering_only = False  # flex engage: the last pull was a gentle one
 
   def update_v_cruise(self, CS, enabled, is_metric):
     # available follows the gear: keep the set speed out of D, where upstream unsets it
@@ -33,6 +34,9 @@ class GwmVCruiseHelper(VCruiseHelper):
         self.v_cruise_kph = float(np.clip(steps * GWM_V_CRUISE_STEP, GWM_V_CRUISE_MIN, V_CRUISE_MAX))
 
   def update_acc_added(self, CS, CC):
+    for b in CS.buttonEvents:
+      if b.type in (ButtonType.lkas, ButtonType.setCruise):
+        self.steering_only = b.type == ButtonType.lkas
     # flex engage: the detent adds the ACC to steering, at the current speed as on an engage
     if CC.enabled and not CC.longActive and not self.gas_override and any(b.type == ButtonType.setCruise and b.pressed for b in CS.buttonEvents):
       self.initialize_v_cruise(CS, 0)
@@ -57,3 +61,5 @@ class GwmVCruiseHelper(VCruiseHelper):
     # nor a wheel click from before the engage
     for state in self.button_change_states.values():
       state["enabled"] = False
+    # the ACC engaged with the driver on the gas starts out overridden
+    self.gas_override = CS.gasPressed and not self.steering_only

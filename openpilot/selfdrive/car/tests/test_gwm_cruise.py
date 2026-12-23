@@ -101,6 +101,25 @@ class TestGwmGasSetSpeed(OpenpilotTestCase):
     sim.step(110, True, False, gas=True, n=50)
     assert sim.step(110, True, False) == 80
 
+  def test_engage_on_the_gas(self):
+    # as an override: the release raises the set speed to the current one
+    for pull, v_set in ((ButtonType.setCruise, 80), (ButtonType.lkas, 40)):  # lkas: flex engage, steering only
+      with self.subTest(pull=pull):
+        sim = CardSim()
+        sim.step(40, False, False, gas=True, buttons=[(pull, True), (pull, False)])
+        assert sim.step(40, True, False, gas=True) == 40
+        assert sim.step(80, True, False, gas=True, n=50) == 40
+        assert sim.step(80, True, False) == v_set
+
+  def test_acc_added_to_steering_on_the_gas(self):
+    sim = CardSim()
+    sim.step(80, False, False, gas=True, buttons=[(ButtonType.lkas, True), (ButtonType.lkas, False)])
+    assert sim.step(80, True, False, gas=True, n=50) == 80
+    detent = [(ButtonType.setCruise, True), (ButtonType.setCruise, False)]
+    assert sim.step(60, True, False, gas=True, buttons=detent) == 60  # not the 80 of the gentle pull
+    sim.step(90, True, False, gas=True, n=50)
+    assert sim.step(90, True, False) == 90
+
   def test_disengage_on_the_gas_does_nothing(self):
     sim = _engaged_at(80)
     _press_gas(sim, 110)
