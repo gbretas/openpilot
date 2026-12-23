@@ -67,6 +67,12 @@ Local fechado, reta, dia, pista seca, 20-30 km/h:
 
 Só com tudo certo: reta a 60-80 km/h sem trânsito perto e, por último, curvas abertas.
 
+**Ponto cego**, com outro carro combinado na faixa ao lado, a 60 km/h ou mais, mãos no volante:
+
+1. Com a luz acesa, ligue a seta e dê o toque: a troca não pode começar. Dos dois lados.
+2. Comece a troca com a faixa livre e o outro carro bem atrás. Quando a luz acender, tem de aparecer "Lane Change Canceled", com som, e o carro tem de voltar. **Assuma se ele não voltar.** [Depois da linha ele não volta](HAVAL_H6_NOTES.md#troca-de-faixa-e-ponto-cego).
+3. Troque para um lado com um carro só do outro: a troca tem de seguir normal.
+
 - **Critério de saída:** 30 de 30 desligamentos imediatos. No rlog, `pandaStates.controlsAllowed` cai no instante do freio e o `STEER_CMD` volta para 0x1F/0x81. Sem oscilação do volante, sem recusa do EPS e sem alarme no painel.
 - **Pare se:** um desligamento falhar, o ACC original continuar ligado depois do openpilot, algo ligar com o freio pressionado, o volante oscilar, puxar ou não ceder, aparecer "Controls Mismatch" ou falha de direção, ou o carro sair da faixa.
 

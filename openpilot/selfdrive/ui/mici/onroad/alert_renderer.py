@@ -121,7 +121,7 @@ class AlertRenderer(Widget):
       icon_margin_x = 2
       icon_margin_y = 5
 
-    elif event_name == 'laneChangeBlocked':
+    elif event_name in ('laneChangeBlocked', 'laneChangeAborted'):
       CS = ui_state.sm['carState']
       if CS.leftBlinker:
         icon_side = IconSide.left

@@ -160,6 +160,31 @@ A EPS segura o ângulo pedido e não tem limite de força, então o openpilot so
 
 De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A espera fixa de 1 s devolvia o volante no meio da curva 141 vezes; com as regras acima, nenhuma.
 
+## Troca de faixa e ponto cego
+
+Seta e um toque no volante para o lado dela, como em qualquer openpilot. Com a luz do ponto cego acesa daquele lado, a troca **não começa**.
+
+Se a luz acender **no meio da troca**, o openpilot cancela:
+
+- **Aviso:** tela vermelha "TAKE CONTROL, Lane Change Canceled: Car in Blindspot", com o som crítico, por uns 4 s. Assuma o volante.
+- **Volta:** ele pede a faixa de origem por 1 s e depois só centraliza. Para tentar de novo é preciso outro toque no volante, mesmo com a luz já apagada.
+- **O outro lado não conta:** só cancela a luz do lado para onde o carro vai.
+- **O freio** continua desligando tudo, também no meio da troca ou da volta.
+
+**Até onde ele volta:** simulação com o modelo real em vídeo de rodovia, 55 a 112 km/h, nos dois sentidos. A linha fica a uns 1,7 m do centro da faixa.
+
+| Quanto o carro já tinha andado para o lado | Voltou à faixa de origem |
+|---|---|
+| até 0,8 m (ainda inteiro na faixa) | 46 de 46 |
+| 0,9 a 1,1 m (encostando na linha) | 12 de 13 |
+| 1,2 a 1,6 m (já em cima da linha) | 5 de 19 |
+| mais de 1,6 m (o centro já passou) | 0 de 30: ele termina a troca |
+
+- **Sem manobra brusca:** até 1,6 m/s² de lado. Ao voltar, passou no máximo 0,5 m do centro da faixa, sem sair dela.
+- **Da linha em diante, quem evita a batida é você.** O aviso toca do mesmo jeito.
+- **Pista de 3 faixas:** depois que o carro passou da linha, a luz pode ser de alguém na faixa seguinte. O aviso toca igual e o carro fica na faixa nova.
+- Nunca rodou num carro. O que o radar mostra: [logs do Breno](../pendencias/logs-breno-phev19.md#ponto-cego-0x16f).
+
 ## Painel e avisos
 
 - **Velocidade:** com o ACC do openpilot ligado, a velocidade escolhida nele aparece no painel do carro (0x2AB, byte 22).

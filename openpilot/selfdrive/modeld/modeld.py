@@ -211,6 +211,9 @@ class ModelState:
 
     # Model decides when action is completed, so desire input is just a pulse triggered on rising edge
     inputs['desire_pulse'][0] = 0
+    if np.any(inputs['desire_pulse'] < self.prev_desire):
+      # the model remembers the pulse for seconds, and would go on with a lane change that was cut
+      self.clear_queue('state_desire_q')
     self.npy['desire'][:] = np.where(inputs['desire_pulse'] - self.prev_desire > .99, inputs['desire_pulse'], 0)
     self.prev_desire[:] = inputs['desire_pulse']
     self.npy['traffic_convention'][:] = inputs['traffic_convention']
@@ -234,6 +237,11 @@ class ModelState:
       outputs_dict['raw_pred'] = model_output.copy()
     return outputs_dict
 
+  def clear_queue(self, name: str) -> None:
+    # assign(0) would compile a kernel
+    buf = self.input_queues[name]._buffer()
+    buf.copy_from(Tensor(np.zeros(buf.nbytes, dtype=np.uint8), device='NPY')._buffer())
+
   def warmup(self) -> None:
     dummy_frames = {k: np.zeros(self.frame_copy_size, dtype=np.uint8) for k in self.vision_input_names}
     eye = np.eye(3, dtype=np.float32)
@@ -241,9 +249,7 @@ class ModelState:
     self.run(dummy_frames, dict.fromkeys(self.vision_input_names, eye), {k: np.zeros(v, dtype=np.float32) for k, v in dims.items()})
     self.packed_input[:] = 0
     for key in self.state_pairs:
-      # assign(0) would compile a kernel
-      buf = self.input_queues[key]._buffer()
-      buf.copy_from(Tensor(np.zeros(buf.nbytes, dtype=np.uint8), device='NPY')._buffer())
+      self.clear_queue(key)
     self.prev_desire[:] = 0
 
 

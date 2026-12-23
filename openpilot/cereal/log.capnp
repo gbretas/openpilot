@@ -77,6 +77,7 @@ struct OnroadEvent @0xc4fa6047f024e718 {
     belowSteerSpeed @39;
     brakeUnavailable @107;
     sharpCurve @108;
+    laneChangeAborted @109;
     accFaulted @41;
     sensorDataInvalid @42;
     commIssue @43;
@@ -400,6 +401,7 @@ enum LaneChangeState {
   preLaneChange @1;
   laneChangeStarting @2;
   laneChangeFinishing @3;
+  laneChangeAborting @4;
 }
 
 enum LaneChangeDirection {

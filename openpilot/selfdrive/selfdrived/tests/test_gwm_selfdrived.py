@@ -349,6 +349,34 @@ class TestGwmFlex(OpenpilotTestCase):
         s.step(100, vEgo=15.)  # slow enough already
         assert EventName.sharpCurve not in s.sd.events.names
 
+  def test_a_car_in_the_blindspot_during_a_lane_change_warns_in_every_mode(self):
+    for flex, op_long, gestures, _ in ((False, True, (DETENT,), None), (False, False, (DETENT,), None), *((True, *engage) for engage in self.ENGAGES)):
+      for direction in ("left", "right"):
+        with self.subTest(flex=flex, op_long=op_long, gestures=gestures, direction=direction):
+          s = Selfdrived(flex=flex, op_long=op_long)
+          s.step()
+          for gesture in gestures:
+            s.step(**gesture, vEgo=30.)
+            s.step(DOUBLE_PULL_FRAMES // 2, vEgo=30.)
+          enabled = s.sd.enabled
+          for state, lit, event in (("off", False, None), ("preLaneChange", False, f"preLaneChange{direction.capitalize()}"),
+                                    ("laneChangeStarting", False, "laneChange"), ("laneChangeAborting", True, "laneChangeAborted"),
+                                    ("preLaneChange", True, "laneChangeBlocked")):
+            s._set('modelV2', meta={"laneChangeState": state, "laneChangeDirection": direction})
+            blindspot = {f"{direction}Blindspot": lit}
+            assert s.step(vEgo=30., **blindspot) == enabled
+            names = [str(e.name) for e in s.sent('onroadEvents') if "aneChange" in str(e.name)]
+            assert names == ([event] if event else [])
+            if event == "laneChangeAborted" and enabled:
+              ss = s.sent('selfdriveState')
+              assert (ss.alertType, ss.alertStatus, ss.alertSound) == ("laneChangeAborted/warning", "critical", "warningSoft")
+          if enabled:
+            # it stays on the screen over the usual blindspot message
+            s.step(100, vEgo=30., **blindspot)
+            assert s.sent('selfdriveState').alertType == "laneChangeAborted/warning"
+            # and the brake still cuts everything
+            assert not s.step(vEgo=30., **BRAKE, **blindspot)
+
   def test_controlsd_leaves_the_rest_to_the_driver(self):
     for on in (OFF, LAT, ACC, BOTH):
       with self.subTest(on=on):

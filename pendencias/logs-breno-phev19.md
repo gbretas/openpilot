@@ -34,6 +34,7 @@
 | O mapa de gás entregava 1,5 vez o pedido (abaixo) | 3000 contagens em 2 m/s², em vez de 4577; o teto do panda desceu junto, de 4769 para 3192 |
 | Freio leve passa do pedido: sai -0,37 m/s² pedindo -0,24 e -0,52 pedindo -0,42. De -1 em diante sai o que se pede | tabela do Breno para pedidos leves, e freio só a partir de -0,15 (era -0,08). Nos 212 min de planos dele, as trocas entre gás e freio caem de 9,6 para 7,3 por minuto |
 | A mensagem 0x4A faltava no fingerprint (seção 3) | acrescentada |
+| O ponto cego direito era lido um bit fora do lugar ([0x16F](#ponto-cego-0x16f)) | posição corrigida no DBC |
 | Comentários do DBC errados (`RATE_DIRECTION`, `SPEED_REAL`, estados 4, 17 e 24) | corrigidos |
 
 **Não mudou, porque só o carro resolve:**
@@ -301,6 +302,30 @@ O 0x2AB traz a distância até o carro da frente: 12 bits a partir do bit mais a
 
 - Base: 35, 54 e 51 s com 1 traço; 5, 23 e 24 s com 2. Com 3 e 4 traços o ACC original nunca foi usado.
 - A 60 km/h, o nosso 1 traço fica a 26 m e o 3 a 34 m. Parado, ficamos a uns 5 m.
+
+### Ponto cego (0x16F)
+
+O radar traseiro informa os dois lados no byte 10. 762 de 764 segmentos, 12,5 h:
+
+| Bit do byte 10 | Significado |
+|---|---|
+| 4 e 5 | carro à esquerda; alerta, com a seta desse lado |
+| 2 e 3 | carro à direita; alerta, com a seta desse lado |
+| 1 | alerta de qualquer lado |
+
+| | Esquerda | Direita |
+|---|---|---|
+| Acendeu | 911 vezes | 1.174 vezes |
+| Com o alerta (valor 3, `car_present_blinker_active`) | 41 | 58 |
+| Duração mediana | 3,1 s | 3,2 s |
+| Tempo aceso, 32 a 60 km/h / acima de 60 | 9,6% / 1,4% | 15,2% / 2,5% |
+
+- O alerta só aparece com a seta daquele lado. De 1 a 10 km/h, nenhum lado acende.
+- **Erro corrigido:** `BSM_RIGHT` incluía o bit 1. Com carro e seta à esquerda, acusava também um carro à direita: 75 s nos logs.
+- **Trocas de faixa do openpilot:** 34. Nenhuma começou com a luz do destino acesa. Em 3 ela acendeu depois, aos 0,3, 0,3 e 4,8 s, e o openpilot seguiu; em outras 5, só o outro lado acendeu.
+- **Trocas interrompidas:** em 4 a direção foi desligada no meio, e o modelo ainda queria trocar (probabilidade de 0,66 a 1,0). Ele guarda o pedido por 6,6 s, por isso agora a memória é apagada.
+- **O radar não antecipa:** os campos de alvo só têm valor com a luz já acesa.
+- **Não dá para conferir:** a luz do retrovisor. Não há vídeo nem outra mensagem com ela.
 
 ## 9. PHEV19 × PHEV35: conferir com rotas do PHEV35
 

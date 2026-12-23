@@ -633,6 +633,14 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.LOW, VisualAlert.none, AudibleAlert.none, .1),
   },
 
+  EventName.laneChangeAborted: {
+    ET.WARNING: Alert(
+      "TAKE CONTROL",
+      "Lane Change Canceled: Car in Blindspot",
+      AlertStatus.critical, AlertSize.full,
+      Priority.HIGH, VisualAlert.steerRequired, AudibleAlert.warningSoft, 3.),
+  },
+
   EventName.steerSaturated: {
     ET.WARNING: Alert(
       "Take Control",
@@ -1089,6 +1097,13 @@ if HARDWARE.get_device_type() == 'mici':
         "",
         AlertStatus.userPrompt, AlertSize.small,
         Priority.LOW, VisualAlert.none, AudibleAlert.prompt, .1),
+    },
+    EventName.laneChangeAborted: {
+      ET.WARNING: Alert(
+        "take control",
+        "car in blindspot",
+        AlertStatus.critical, AlertSize.full,
+        Priority.HIGH, VisualAlert.steerRequired, AudibleAlert.warningSoft, 3.),
     },
     EventName.steerSaturated: {
       ET.WARNING: Alert(

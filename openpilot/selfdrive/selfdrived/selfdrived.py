@@ -360,6 +360,8 @@ class SelfdriveD:
     elif self.sm['modelV2'].meta.laneChangeState in (LaneChangeState.laneChangeStarting,
                                                     LaneChangeState.laneChangeFinishing):
       self.events.add(EventName.laneChange)
+    elif self.sm['modelV2'].meta.laneChangeState == LaneChangeState.laneChangeAborting:
+      self.events.add(EventName.laneChangeAborted)
 
     for i, pandaState in enumerate(self.sm['pandaStates']):
       # All pandas must match the list of safetyConfigs, and if outside this list, must be silent or noOutput

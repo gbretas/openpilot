@@ -8,6 +8,7 @@ LaneChangeDirection = log.LaneChangeDirection
 LANE_CHANGE_SPEED_MIN = 20 * CV.MPH_TO_MS
 LANE_CHANGE_TIME_MAX = 10.
 LANE_CHANGE_START_TIME = 0.5
+LANE_CHANGE_ABORT_TIME = 1.0  # enough to turn back, too short to go past the lane it came from
 
 class DesireHelper:
   def __init__(self):
@@ -22,6 +23,10 @@ class DesireHelper:
   @staticmethod
   def get_lane_change_direction(CS):
     return LaneChangeDirection.left if CS.leftBlinker else LaneChangeDirection.right
+
+  def blindspot_detected(self, CS):
+    return ((CS.leftBlindspot and self.lane_change_direction == LaneChangeDirection.left) or
+            (CS.rightBlindspot and self.lane_change_direction == LaneChangeDirection.right))
 
   def update(self, carstate, lateral_active, lane_change_prob):
     v_ego = carstate.vEgo
@@ -51,21 +56,28 @@ class DesireHelper:
                          ((carstate.steeringTorque > 0 and self.lane_change_direction == LaneChangeDirection.left) or
                           (carstate.steeringTorque < 0 and self.lane_change_direction == LaneChangeDirection.right))
 
-        blindspot_detected = ((carstate.leftBlindspot and self.lane_change_direction == LaneChangeDirection.left) or
-                              (carstate.rightBlindspot and self.lane_change_direction == LaneChangeDirection.right))
-
         if not one_blinker or below_lane_change_speed:
           self.lane_change_state = LaneChangeState.off
           self.lane_change_direction = LaneChangeDirection.none
           self.lane_change_timer = 0.0
-        elif torque_applied and not blindspot_detected:
+        elif torque_applied and not self.blindspot_detected(carstate):
           self.lane_change_state = LaneChangeState.laneChangeStarting
           self.lane_change_timer = 0.0
 
-      elif self.lane_change_state == LaneChangeState.laneChangeStarting:
+      elif self.lane_change_state == LaneChangeState.laneChangeStarting and self.blindspot_detected(carstate):
+        self.lane_change_state = LaneChangeState.laneChangeAborting
+        self.lane_change_timer = 0.0
+
+      elif self.lane_change_state in (LaneChangeState.laneChangeStarting, LaneChangeState.laneChangeAborting):
         self.lane_change_timer += DT_MDL
 
-        if lane_change_prob < 0.02 and self.lane_change_timer >= LANE_CHANGE_START_TIME:
+        if self.lane_change_state == LaneChangeState.laneChangeAborting:
+          self.steering_pressed = False  # trying again takes a new nudge
+          finished = self.lane_change_timer >= LANE_CHANGE_ABORT_TIME
+        else:
+          finished = lane_change_prob < 0.02 and self.lane_change_timer >= LANE_CHANGE_START_TIME
+
+        if finished:
           self.lane_change_timer = 0.0
           if one_blinker:
             self.lane_change_state = LaneChangeState.preLaneChange
@@ -82,3 +94,6 @@ class DesireHelper:
         self.desire = log.Desire.laneChangeLeft
       elif self.lane_change_direction == LaneChangeDirection.right:
         self.desire = log.Desire.laneChangeRight
+    elif self.lane_change_state == LaneChangeState.laneChangeAborting:
+      # back to the lane it came from
+      self.desire = log.Desire.laneChangeRight if self.lane_change_direction == LaneChangeDirection.left else log.Desire.laneChangeLeft
