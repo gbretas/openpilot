@@ -23,7 +23,7 @@ class DrivingLayoutMici(NavScroller):
     self._initial_cruise_speed = InitialCruiseSpeedButton()
     self._initial_cruise_speed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and not ui_state.CP.pcmCruise)
     h6_autospeed = BigParamControl("autospeed", "H6Autospeed",
-                                   description="openpilot decides the speed: stops at red lights, slows for traffic and a little for curves.\n" +
+                                   description="openpilot decides the speed: stops at red lights, slows for traffic and curves.\n" +
                                                "Off: only the set speed and the car ahead. No red lights, no curves.")
     h6_autospeed.set_visible(lambda: ui_state.CP is not None and ui_state.has_longitudinal_control and
                                      ui_state.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4)
