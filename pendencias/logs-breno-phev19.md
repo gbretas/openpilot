@@ -30,7 +30,7 @@
 | O PHEV19 do Breno não era reconhecido | segundo fingerprint |
 | Na espera parada, a câmera informa estado 2 em 89% dos frames: desligar o openpilot não desligava o ACC original | o cancelamento também vale quando ela segura o carro (`BRAKE_OR_GAS_REQ` 25) |
 | A EPS nunca voltou com o pedido mantido (0 de 75) | o re-arm age em 0,4 s em qualquer caso; antes esperava 1,5 s com a roda perto do plano |
-| O carro ignora o freio do openpilot quando a câmera larga o ACC (seção 8) | falha "Cruise Fault" depois de 0,5 s, com o carro andando e sem pressão no freio |
+| O módulo de freio às vezes recusa o freio do ACC, e o 0x137 avisa (seção 8) | aviso para o motorista assumir os pedais, sem desligar a direção. A câmera largar o ACC sozinha não desliga mais nada |
 | O mapa de gás entregava 1,5 vez o pedido (abaixo) | 3000 contagens em 2 m/s², em vez de 4577; o teto do panda desceu junto, de 4769 para 3192 |
 | Freio leve passa do pedido: sai -0,37 m/s² pedindo -0,24 e -0,52 pedindo -0,42. De -1 em diante sai o que se pede | tabela do Breno para pedidos leves, e freio só a partir de -0,15 (era -0,08). Nos 212 min de planos dele, as trocas entre gás e freio caem de 9,6 para 7,3 por minuto |
 | A mensagem 0x4A faltava no fingerprint (seção 3) | acrescentada |
@@ -209,16 +209,22 @@ Todas as 42 rotas, com longitudinal + MK4, sem e com `FLEX_ENGAGE`.
 - **Paradas:** 95. Espera mediana de 16,6 s, máxima de 62 s, com REQ 13 e `BRAKE_CMD` −54 ou −55.
 - **Saídas:** em 78 paradas sem freio do motorista, 64 foram iniciadas pelo openpilot e 14 com o motorista no acelerador. Do primeiro gás até a roda girar: 1,22 s.
 - **O carro obedece ao openpilot com a câmera em espera:** freio e gás têm a mesma escala nos estados 2 e 3.
-- **Com a câmera em `CRUISE_STATE_2` 1, o carro aceita o gás do openpilot e ignora o freio:**
+- **Quem recusa o freio é o módulo de freio, não a câmera.** O 0x137, byte 11, bit 5, fica em 1 enquanto ele aceita o freio do ACC. Freio pedido pelo openpilot por 0,4 s ou mais, sem o pé do motorista:
 
-| Estado da câmera | Pedido (mediana) | Medido | Pressão do freio |
-|---|---|---|---|
-| 3, ativo | -1,14 | -1,12 | 221 |
-| 2, disponível | -0,91 | -0,91 | — |
-| **1, inativo** | **-1,21** | **-0,09** | **0** |
+| `CRUISE_STATE_2` | Bit | Tempo | Pedido (mediana) | Medido |
+|---|---|---|---|---|
+| 3, ativo | 1 | 1.160 s | -0,81 | -0,81 |
+| 2, disponível | 1 | 72 s | -0,74 | -0,73 |
+| 4, largando | 1 | 4,3 s | -0,57 | -0,72 |
+| 1, inativo | 1 | 1,8 s | -0,99 | -1,01 |
+| **1, inativo** | **0** | **47,6 s** | **-0,93** | **-0,10** |
 
-- Com o carro andando foram 26 episódios de mais de 0,5 s em 3,5 h, de até 12,5 s. Em 24 deles não havia pressão no freio; em r36--5 o openpilot pediu -3,5 m/s² e não veio nada. Nos outros 2 (r26--10 e r27--22) o carro já freava e continuou freando: ali a falha não dispara. O motorista não tinha feito nada; por que a câmera larga não aparece nos logs. No engate, ela demora até 0,25 s para sair desse estado.
-- **A câmera desistiu de segurar 5 vezes** com o carro parado, sem freio nem cancelamento do motorista, entre 7,5 e 37 s (r24--5, r28--10, r35--7, r38--1, r41--10). A pressão vai a zero e o carro continua parado, provavelmente pelo freio de estacionamento. Em duas o openpilot saiu normalmente, com a câmera de volta ao estado 2; em três o motorista interveio.
+- **O bit cai uns 100 ms antes de a câmera largar o ACC,** e volta sozinho em 6 a 20 s (mediana 9,6), com ou sem pedido. A pressão volta 0,1 a 0,2 s depois dele.
+- **Causa provável: contador quebrado no 0x143.** As 43 quedas do bit sem pé no freio vieram depois de 12 a 23 quebras de contador em 0,5 s, no 0x143 que o fork mandava. Só 2% das janelas têm tantas. Com o ACC original, 4.566 s andando e nenhuma queda. O nosso controlador, nos mesmos trechos: 124.290 quadros, nenhuma quebra.
+- **Mandar ao carro o estado 3 com a câmera em 1 não resolve:** o fork fez isso, e o freio foi ignorado do mesmo jeito.
+- **Câmera largando o ACC sozinha, andando:** 21 vezes. 16 são a recusa acima; nas outras 5 (r14--22, r15--42, r16--27, r26--10, r27--22) o bit ficou em 1 e o carro continuou freando para o openpilot (são só 1,6 s de freio pedido no estado 1). O estado foi a 1 em 19 e a 4 e depois 1 em 2; nunca a 0.
+- **Sem relação com 3 m/s²:** nos 2 s antes, a aceleração medida ficou entre -3,5 e +2,2 m/s², quase sempre entre -1 e +1.
+- **A câmera desistiu de segurar 5 vezes** com o carro parado, sem freio nem cancelamento do motorista, entre 7,5 e 37 s (r24--5, r28--10, r35--7, r38--1, r41--10). É a mesma recusa do módulo de freio, por 7,9 a 11,4 s. A pressão vai a zero e o carro continua parado, provavelmente pelo freio de estacionamento. Em duas o openpilot saiu normalmente, com a câmera de volta ao estado 2; em três o motorista interveio.
 - **"`SPEED_REAL` = 0 aciona o freio de estacionamento":** não confirmado como causa suficiente. Em 3 de 6 paradas assim, o openpilot saiu normalmente.
 
 **Distância e estilo, rotas r15 a r41 (190 min com o ACC do openpilot):**
@@ -255,6 +261,15 @@ As 6 mais rápidas, todas sem o ACC do openpilot:
 
 O openpilot não segura as de 3,8 e 4,0 m/s²: o limite dele é 3,0. O que o port faz nessas curvas: [notas](../docs/HAVAL_H6_NOTES.md#curva-em-estrada).
 
+### Aceleração lateral e soltura
+
+A pergunta era se o carro solta a direção perto de 3 m/s² laterais.
+
+- **ACC da câmera:** em 14 trechos com pico de 3 m/s² ou mais, caiu sozinho 1 vez (r16--27, ACC original, pico de 3,27, 0,9 s depois do pico) e em 2 o motorista freou. Nos outros 11 ficou ligado, com picos de até 4,26. Não há um limite fixo em 3.
+- **Direção:** 75 recusas da EPS, 65 delas abaixo de 0,5 m/s². Por minuto não aumentam com a curva. O openpilot nunca esterçou acima de 3: o limite dele é esse.
+- **Direção da própria câmera:** só 12 s de uso nos logs, tudo abaixo de 1 m/s². Não dá para dizer quando ela solta.
+- **Para o port:** a direção do openpilot não depende do ACC da câmera. Em r16--27 a câmera saiu e a EPS continuou atendendo o openpilot.
+
 ### Distância do ACC original
 
 O 0x2AB traz a distância até o carro da frente: 12 bits a partir do bit mais alto do byte 37, em 1/16 m. Correlação de 0,97 com a visão.
@@ -283,6 +298,6 @@ O 0x2AB traz a distância até o carro da frente: 12 bits a partir do bit mais a
   - No 0x143 não aparece bit de AEB, e o pedido da câmera nunca passou de -138. Com alpha longitudinal ligado, o port zera esse pedido; desligado, a mensagem passa intacta (613.045 frames conferidos).
   - Repassar o 0x143 original não é seguro: depois do freio, a câmera ainda pedia gás em 74 de 140 casos.
 - **O nosso código dirigindo:** o replay prova leitura, segurança e formato das mensagens. Não prova conforto nem estabilidade em malha fechada.
-- **O que o motorista vê no painel** e por que a câmera larga o ACC sozinha.
+- **O que o motorista vê no painel,** por exemplo quando a câmera larga o ACC e o openpilot continua.
 - **Identificação por FW:** a consulta nunca foi feita.
 - **Qualquer coisa sobre o PHEV35.**

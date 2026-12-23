@@ -76,14 +76,15 @@ Ligue **alpha longitudinal**. O próprio openpilot avisa que isso pode desligar 
 
 - Ele **para sozinho em sinal vermelho, sai no verde e reduz um pouco em curva**. Em curva de estrada, [reduza você](HAVAL_H6_NOTES.md#curva-em-estrada). Nos itens 1 a 3, escolha trechos sem semáforo.
 - Faça a etapa inteira com o **autospeed ligado**, como vem. Desligado, ele [não para no sinal nem reduz em curva](HAVAL_H6_NOTES.md#autospeed): só teste depois, com o pé pronto para frear.
-- "Cruise Fault" com o carro andando: a câmera largou o ACC e o carro não freia mais pelo openpilot. **Freie você.** Anote a hora.
+- "Take Control of the Pedals": o carro parou de aceitar o freio do openpilot. **Freie você.** Anote a hora.
+- Se o ícone do ACC sumir do painel do carro e a tela do comma continuar engatada, é a câmera que largou o ACC dela: o openpilot segue. Confira que ele ainda freia, com o pé pronto, e anote a hora.
 
 1. No local da etapa 2, repita os testes de freio e de toque para cima, agora também com o ACC acelerando e freando.
 2. Sem carro à frente: manter 40, 60 e 80 km/h, subir e descer a velocidade. O painel tem de mostrar a mesma velocidade da tela do comma.
 3. Trânsito leve, com 4 traços de distância: seguir um carro em velocidade constante e em reduções suaves. Se ele for parar, assuma. Depois passe por 3, 2 e 1 traço: o espaço tem de diminuir a cada um.
 4. **Para e anda só no fim**, depois da revisão de parada e arrancada (ver [pendências](../pendencias/ideias.md)).
 
-- **Critério de saída:** acelerações e frenagens previsíveis, sem trancos entre gás, regeneração e freio, velocidade real perto da pedida, nenhum "Cruise Fault". No para e anda: 20 paradas sem avançar, sem freio de estacionamento inesperado e com arrancada suave.
+- **Critério de saída:** acelerações e frenagens previsíveis, sem trancos entre gás, regeneração e freio, velocidade real perto da pedida, nenhum "Take Control of the Pedals" nem "Cruise Fault". No para e anda: 20 paradas sem avançar, sem freio de estacionamento inesperado e com arrancada suave.
 - **Pare se:** o carro acelerar sem pedido, frear forte sem motivo, demorar a frear atrás de outro ou acusar falha do ACC. Ajuste com as rotas do PHEV35, não no chute.
 
 ## Etapa 3b: modo Flex (opcional)

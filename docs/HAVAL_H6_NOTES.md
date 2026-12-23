@@ -148,7 +148,8 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 - **Mãos fora do volante:** enquanto o openpilot está engatado, o aviso do carro some (0x23D, byte 19). Quem vigia o motorista é a câmera do comma.
 - **Falha da direção elétrica (EPS):** quando ela para de seguir o pedido, o openpilot o solta por 0,3 s e pede de novo, até 3 vezes. Se não resolver em até 2,5 s, vira o aviso "Steering Assist Temporarily Unavailable" e o openpilot desengata.
 - **ACC original:** o mesmo puxão da alavanca liga o ACC da câmera. Quando o openpilot desliga, ele cancela esse ACC também, inclusive com o carro parado por ele. Com alpha longitudinal ligado, cancela também 0,5 s depois de um puxão que o openpilot recusou.
-- **A câmera largou o ACC:** o openpilot freia por meio do ACC original. Se a câmera o desliga sozinha, o carro continua aceitando o gás do openpilot e **ignora o freio**. Depois de 0,5 s assim, com o carro andando e sem pressão no freio, o openpilot desengata tudo com o aviso "Cruise Fault: Restart the Car". **Freie você.** Não precisa religar o carro: dá para engatar de novo. Nos logs do PHEV19 isso aconteceu 24 vezes em 3,5 h.
+- **A câmera largou o ACC:** o openpilot ignora e continua com tudo o que estava ligado, como no port do Alexandre Sato. O painel do carro pode apitar e apagar o ícone do ACC: vale o que está na tela do comma. Só você desliga: freio, alavanca para cima ou cancelar. A exceção é a câmera acusar falha do ACC (`CRUISE_STATE_2` 0, nunca visto andando): "Cruise Fault", e o openpilot desengata.
+- **O carro recusou o freio do ACC:** o módulo de freio pode parar de aceitar o freio do ACC por 6 a 20 s, e continua aceitando o gás. Aparece "Take Control of the Pedals", com som: **freie você**. O openpilot para de acelerar, segue na direção e retoma o ACC sozinho quando o módulo volta; se você pisar no freio, desliga tudo, como sempre. Nos logs do PHEV19 isso só veio depois de mensagens com contador quebrado, que este port não manda ([números](../pendencias/logs-breno-phev19.md#8-longitudinal-do-fork)).
 - **Freio de estacionamento:** o carro não informa, então o openpilot não sabe se está puxado.
 
 ## O que o panda confere e limita
@@ -163,7 +164,7 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 
 ## Limites conhecidos
 
-- **ACC do openpilot (alpha longitudinal):** experimental. Além do AEB, abaixo, a câmera pode largar o ACC no meio do uso (ver Painel e avisos), e gás e freio só foram medidos no PHEV19.
+- **ACC do openpilot (alpha longitudinal):** experimental. Além do AEB, abaixo, o carro pode recusar o freio do ACC (ver Painel e avisos), e gás e freio só foram medidos no PHEV19.
 - **AEB:** os alertas de colisão da câmera vão pelo 0x18B, que o port nunca toca. Num log, o carro freou sozinho 40 ms depois dele, com o ACC do openpilot ligado. A frenagem de emergência em força total nunca foi gravada: se ela também usar o freio do 0x143, não funciona com alpha longitudinal ligado, nem com o openpilot desengatado. Com alpha longitudinal desligado, o 0x143 passa intacto. **Conte só com o seu pé.**
 - **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) atrasa o volante. Os logs não provam que um limite maior melhora no carro: falta o [teste A/B](../pendencias/ideias.md#código).
 - **Curva a 110-120 km/h:** a redução automática é pequena e tardia ([números](#curva-em-estrada)). Reduza antes.

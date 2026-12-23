@@ -17,7 +17,7 @@ Os do Breno já responderam CRC, contadores, frequências, escalas e a recusa da
   1. Em toda rota nova, procurar 0x18B diferente de `00 80 12 00 00 00` (bytes 9 a 14) com pressão de freio e sem pedal.
   2. Se for testar de propósito: **enable openpilot** desligado, área fechada, alvo leve de espuma ou inflável, 20 km/h, rota de fuga e pé no freio. 3 passagens.
   3. Se o 0x143 da câmera continuar ocioso na frenagem, o AEB não depende dele. Se mudar, achar o bit antes de repassar qualquer coisa: a câmera ainda pede gás por até 80 ms depois do freio.
-- [ ] **Por que a câmera larga o ACC andando.** 24 vezes em 3,5 h, com o fork do Breno. O port avisa e desengata; a causa não aparece nos logs. Contar os "Cruise Fault" com este código.
+- [ ] **Freio do ACC recusado no PHEV35.** No PHEV19 o 0x137 (byte 11, bit 5) avisa, e só depois de contador quebrado ([números](logs-breno-phev19.md#8-longitudinal-do-fork)). No PHEV35, conferir que o bit fica em 1 com o ACC original freando e contar os avisos "Take Control of the Pedals". Se o bit nunca for 1, o port não avisa.
 - [ ] **Gás no PHEV35.** Basta log com o ACC original: 3 rotas de 10 min, a 30, 60 e 100 km/h, subindo a velocidade de 10 em 10. Se der entre 0,55 e 0,80 m/s² por 1000 contagens, manter `MK4_GAS_MAX` em 3000; fora disso, usar 2000 dividido por esse valor.
 - [ ] **CRC depois de atualização.** Repetir a conferência em todo carro novo: um CRC diferente impede o engate.
 - [ ] **Sinais sem uso no port.** Auto hold e freio de estacionamento.
