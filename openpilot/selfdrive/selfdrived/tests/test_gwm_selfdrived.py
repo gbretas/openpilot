@@ -253,6 +253,35 @@ class TestGwmFlex(OpenpilotTestCase):
     s.step(80)
     assert s.pull(FLEX_HELD) == BOTH
 
+  def test_a_held_detent_does_not_engage_again(self):
+    # its own engage ended half way through the pull
+    for before in ((), (FLEX_GENTLE, FLEX_DETENT)):
+      for fault in ({"canValid": False}, {"accFaulted": True}):
+        with self.subTest(before=before, fault=fault):
+          s = self._engaged(True, before)
+          s.step(**BRAKE)
+          s.step(100)
+          assert s.pull(FLEX_DETENT) == ACC
+          s.step(50)
+          s.step(5, **fault)
+          s.step(25)
+          assert s.pull(FLEX_HELD) == OFF
+          assert not s.step(100)
+          s.pull(FLEX_DETENT)
+          s.step(80)
+          assert s.pull(FLEX_HELD) == ACC  # a new pull does
+
+  def test_two_detents_around_a_disengage_are_no_double_pull(self):
+    for op_long, on in ((True, ACC), (False, OFF)):
+      for off in (BRAKE, STALK_UP):
+        with self.subTest(op_long=op_long, off=off):
+          s = Selfdrived(flex=True, op_long=op_long)
+          assert s.pull(FLEX_DETENT) == on
+          s.step(30)
+          assert not s.step(**off)
+          s.step(30)
+          assert s.pull(FLEX_DETENT) == on
+
   def test_a_late_car_state_is_no_second_pull(self):
     for op_long, on in ((True, ACC), (False, OFF)):
       with self.subTest(op_long=op_long):
