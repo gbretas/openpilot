@@ -46,6 +46,8 @@ Itens futuros. Nada aqui está implementado. O que falta para o port atual fica 
 - **Pré-requisitos:** decisão do Gustavo; checklist da comma completo; rota pública do PHEV35.
 - **Abordagem:** um PR sem os modos de engate, separado do fork.
 
-## 6. Comparar com o fork proyy/zhpilot
+## 6. Distância do carro da frente pela câmera original
 
-Em andamento em outra tarefa. O resultado fica em `pendencias/zhpilot.md`.
+- **Objetivo:** usar o alvo que a câmera do carro já calcula (0x2B8: distância e velocidade relativa) junto com o modelo.
+- **O que se sabe:** os sinais batem com os logs do PHEV19 ([comparação](pendencias/zhpilot.md)).
+- **Pré-requisitos:** descobrir o CRC do 0x2B8. Sem ele, o sinal não entra no controle.
