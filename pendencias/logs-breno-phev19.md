@@ -268,7 +268,8 @@ O openpilot não segura as de 3,8 e 4,0 m/s²: o limite dele é 3,0. O que o por
 | Só o modelo | 31 | 5,8 | 4,8 km/h | 0 | 31 |
 | Modelo + regra da comma | 34 | 5,0 | 3,5 km/h | 0 | 31 |
 | SCC-V | 43 | 5,6 | 0 | 0,6 km/h | 70 |
-| **Modelo + regra nova** | **42** | **5,9** | **0** | **0,8 km/h** | **39** |
+| Modelo + conforto (2,5 m/s²) | 42 | 5,9 | 0 | 0,8 km/h | 39 |
+| **Modelo + conforto + proteção (3,0 m/s²)** | **43** | **6,0** | **0** | **0,9 km/h** | **43** |
 
 O que o carro fez de verdade, sem carro à frente:
 

@@ -67,7 +67,7 @@ Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 - **Segurar não religa depois de uma falha:** se o openpilot desengatar no meio do puxão, solte a alavanca e puxe de novo.
 - **Onde escolher:** no comma four, Settings → driving → **engage mode**. No comma 3X, Settings → Toggles → **Engage Mode**. Só aparece no MK4, não muda com o openpilot engatado e reinicia o openpilot se o carro estiver ligado. O carro sai no Padrão.
 - **Na tela, no Flex:** com só uma das partes ligada, o openpilot aparece como quando o motorista assume: volante branco em vez de verde no comma four, borda cinza no comma 3X.
-- **Toque leve com o ACC do openpilot ligado:** desliga o ACC e deixa só a direção. Com o carro parado por ele, **o freio solta**.
+- **Toque leve com o ACC do openpilot ligado:** desliga o ACC e deixa só a direção. Com o carro parado, não muda nada: o ACC segue segurando o freio. Para desligar parado, use o freio ou a alavanca para cima.
 - **Flex com alpha longitudinal desligado:** o ACC é o original do carro. Um puxão liga só ele, com o openpilot desligado; dois ligam também a direção. O toque leve não desliga o ACC original: use o freio ou a alavanca para cima.
 - **O Flex nunca rodou num carro com este código.** Os gestos são os do Breno, mas no fork dele o freio não desligava a direção.
 
@@ -106,39 +106,43 @@ No código: `H6Autospeed`, `gwmState.autospeed` e o candidato `e2e` em `longitud
 
 ## Curva em estrada
 
-**Ele começa a reduzir uns 6 s antes e só até a velocidade confortável (2,5 m/s² de lado).** A 110-120 km/h em curva fechada ainda não chega: reduza você.
+**Ele começa a reduzir uns 6 s antes e só até a velocidade confortável (2,5 m/s² de lado).** Se a curva for fechada demais para isso, freia mais forte, até a velocidade que a direção segura (3,0 m/s²), e avisa: **"Slow Down, Sharp Curve Ahead"**. Nada disso rodou num carro ainda.
 
-Quem reduz, só com o **autospeed** ligado, é o mais lento destes dois:
+Quem reduz, só com o **autospeed** ligado, é o mais lento destes três:
 
 1. **O modelo**, com a aceleração que ele pede.
-2. **`curve_speed.py`**: para cada ponto do caminho que o modelo vê, a frenagem constante que chega lá na velocidade confortável. Vai até -1,5 m/s², entra e sai a 1 m/s³ e também segura o gás na entrada. Substitui a regra da comma, que somava até -0,5 m/s² só depois de ver 2,8 m/s² nos próximos 6 s.
+2. **O conforto:** para cada ponto do caminho que o modelo vê, a frenagem constante que chega lá a 2,5 m/s². Vai até -1,5 m/s².
+3. **A proteção, para quem se distrair:** a mesma conta com 3,0 m/s², até -3,0. De longe o modelo mostra só parte da curva (tabela abaixo), então ela conta com até 75% a mais.
+
+Os dois últimos ficam em `curve_speed.py`, entram e saem a 1 m/s³ e também seguram o gás na entrada. Substituem a regra da comma, que somava até -0,5 m/s² só depois de ver 2,8 m/s² nos próximos 6 s.
+
+**O aviso toca em qualquer modo**, também só com a direção ligada ou com o autospeed desligado, quando faltam mais de 1,5 m/s² de freio para a curva caber nos 3,0. Nesses dois casos **o carro não freia sozinho: freie você**. Nos logs (342 min) ele teria tocado 29 vezes, 27 delas com razão.
 
 As mesmas 46 curvas dos logs que pediam redução, com entrada a 40 km/h ou mais, em simulação:
 
 | | Começou a reduzir | Antes do ponto mais fechado | Faltou reduzir | Reduziu a mais |
 |---|---|---|---|---|
 | Regra da comma | 34 | 5,0 s | 3,5 km/h | 0 |
-| **Agora** | **42** | **5,9 s** | **0** | **0,8 km/h** |
+| **Agora** | **43** | **6,0 s** | **0** | **0,9 km/h** |
 
-Medianas. Nas 19 acima de 80 km/h: de 10 para 16 curvas, de 2,8 para 6,5 s antes, e o que falta cai de 6,3 para 0,2 km/h. Em 51,6 min de reta acima de 60 km/h, a regra nova não freou à toa. O método e o ACC original: [logs do Breno](../pendencias/logs-breno-phev19.md#curvas-em-estrada).
+Medianas. Nas 19 acima de 80 km/h: de 10 para 17 curvas, de 2,8 para 7,1 s antes, e o que falta cai de 6,3 km/h para 0. Em 3 das 46 ainda passaria de 3,1 m/s²: o modelo não mostrou a curva a tempo. Em 51,6 min de reta acima de 60 km/h, 1,5 s de freada leve à toa. O método e o ACC original: [logs do Breno](../pendencias/logs-breno-phev19.md#curvas-em-estrada).
 
-| A 120 km/h, pista plana, só com `curve_speed.py`, em simulação | Raio 250 m | 300 m | 350 m | 400 m |
+| A 120 km/h, pista plana, em simulação, com o que o modelo vê nos logs | Raio 200 m | 250 m | 300 m | 350 m |
 |---|---|---|---|---|
-| Velocidade que a direção segura (3,0 m/s²) | 99 km/h | 108 km/h | 117 km/h | 125 km/h |
-| Entrada na curva, se o modelo visse a curva inteira | 91 km/h | 99 km/h | 107 km/h | 114 km/h |
-| Entrada na curva, com o que ele vê nos logs | **105 km/h** | **110 km/h** | 114 km/h | 119 km/h |
-
-O que ele vê nos logs, e por que a 120 km/h ainda falta:
+| Velocidade que a direção segura (3,0 m/s²) | 88 km/h | 99 km/h | 108 km/h | 117 km/h |
+| Entrada na curva, só com o conforto | 98 km/h | 105 km/h | 110 km/h | 114 km/h |
+| **Entrada na curva, com a proteção** | **86 km/h** | **95 km/h** | **104 km/h** | **111 km/h** |
+| Se o carro não frear, o aviso toca antes da curva | 4,1 s | 3,3 s | 2,3 s | 1,5 s |
 
 | Distância até o ponto mais fechado | 200 m | 150 m | 100 m | 75 m | 50 m |
 |---|---|---|---|---|---|
 | Quanto da curva o plano mostra, entrada a 100 km/h ou mais (6 curvas) | 43% | 54% | 67% | 79% | 93% |
 | Idem, 80 a 100 km/h (cerca de 50 curvas; 21 a 200 m) | 19% | 31% | 69% | 78% | 93% |
 
-Compensar esse tanto que falta ver faz o carro começar até 1 s antes, mas reduzir até 5 km/h a mais e frear em reta. Por isso não entrou.
+Com a visão da última linha, a folga acaba no raio de 200 m: entra a 88 km/h, freando a -2,9 m/s².
 
-- **Freio não falta, falta aviso.** Para fazer o raio de 250 m são 181 m a -1 m/s², ou 52 m a -3,5 (o limite do panda). A 120 km/h, 100 m passam em 3 s.
-- **Se a curva passar de 3,0 m/s²,** o openpilot não esterça mais e o carro abre. O aviso "Take Control" só vem depois de 1 s assim, e se faltar mais de 20% da curva.
+- **Freio não falta.** Para fazer o raio de 250 m são 181 m a -1 m/s², ou 52 m a -3,5 (o limite do panda). A 120 km/h, 100 m passam em 3 s.
+- **Se a curva passar de 3,0 m/s²,** o openpilot não esterça mais e o carro abre. O aviso "Take Control" da comma só vem depois de 1 s assim, e se faltar mais de 20% da curva.
 - **Carro parado à frente:** só a câmera procura; o port não lê radar. Nos logs, o mais longe que ela mediu acima de 80 km/h foi 124 m. Parar de 120 km/h a -3,5 m/s² leva 159 m, sem contar a reação: **não dá**.
 - **O que falta provar:** os logs têm só 12 s com o ACC do openpilot acima de 100 km/h, todos no PHEV19, com o autospeed desligado e um modelo mais antigo que o deste branch. Esta redução nunca rodou num carro.
 
@@ -179,6 +183,6 @@ De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A esp
 - **ACC do openpilot (alpha longitudinal):** experimental. Além do AEB, abaixo, o carro pode recusar o freio do ACC (ver Painel e avisos), e gás e freio só foram medidos no PHEV19.
 - **AEB:** os alertas de colisão da câmera vão pelo 0x18B, que o port nunca toca. Num log, o carro freou sozinho 40 ms depois dele, com o ACC do openpilot ligado. A frenagem de emergência em força total nunca foi gravada: se ela também usar o freio do 0x143, não funciona com alpha longitudinal ligado, nem com o openpilot desengatado. Com alpha longitudinal desligado, o 0x143 passa intacto. **Conte só com o seu pé.**
 - **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) atrasa o volante. Os logs não provam que um limite maior melhora no carro: falta o [teste A/B](../pendencias/ideias.md#código).
-- **Curva fechada a 110-120 km/h:** o modelo vê a curva tarde e a redução automática não chega ([números](#curva-em-estrada)). Reduza antes.
+- **Curva fechada a 110-120 km/h:** o modelo vê a curva tarde. A [proteção](#curva-em-estrada) dá conta em simulação, com pouca folga, e não vê o que o modelo não mostra. Olho na pista.
 - **Subida:** na arrancada o freio solta de uma vez, como no ACC original, e o carro pode recuar um pouco.
 - **Atraso na partida:** a consulta de firmware sem resposta leva uns 9 s, e só depois o carro é reconhecido.
