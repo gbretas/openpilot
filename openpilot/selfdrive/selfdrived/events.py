@@ -933,6 +933,15 @@ EVENTS: dict[int, dict[str, Alert | AlertCallbackType]] = {
       Priority.MID, VisualAlert.none, AudibleAlert.warningSoft, 1.),
   },
 
+  # before the curve: steerSaturated only comes once the car is running wide
+  EventName.sharpCurve: {
+    ET.WARNING: Alert(
+      "Slow Down",
+      "Sharp Curve Ahead",
+      AlertStatus.critical, AlertSize.mid,
+      Priority.MID, VisualAlert.none, AudibleAlert.warningSoft, 1.),
+  },
+
   EventName.espActive: {
     ET.SOFT_DISABLE: soft_disable_alert("Electronic Stability Control Active"),
     ET.NO_ENTRY: NoEntryAlert("Electronic Stability Control Active"),

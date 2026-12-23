@@ -18,6 +18,7 @@ from openpilot.common.swaglog import cloudlog
 from openpilot.common.gps import get_gps_location_service
 
 from openpilot.selfdrive.car.car_events import CarEvents
+from openpilot.selfdrive.controls.lib.curve_speed import get_steering_limit_accel
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
@@ -44,6 +45,9 @@ ButtonType = car.CarState.ButtonEvent.Type
 SafetyModel = car.CarParams.SafetyModel
 AlertLevel = log.DriverMonitoringState.AlertLevel
 MonitoringPolicy = log.DriverMonitoringState.MonitoringPolicy
+
+SHARP_CURVE_ACCEL = -1.5  # m/s^2
+SHARP_CURVE_FRAMES = 4  # modelV2 frames, 0.2 s
 
 IGNORED_SAFETY_MODES = (SafetyModel.silent, SafetyModel.noOutput)
 
@@ -77,6 +81,7 @@ class SelfdriveD:
     self.gwm_mk4 = self.CP.carFingerprint == GWM.GWM_HAVAL_H6_MK4
     self.gwm_flex = GwmFlex(self.CP.openpilotLongitudinalControl) if flex_engage(self.CP) else None
     self.gwm_follow_distance = 2  # carstate moves it to the cluster's
+    self.sharp_curve_frames = 0
     self.h6_autospeed = self.params.get("H6Autospeed", return_default=True)
     self.pm = messaging.PubMaster(['selfdriveState', 'onroadEvents'] + (['gwmState'] if self.gwm_mk4 else []))
 
@@ -468,6 +473,13 @@ class SelfdriveD:
       # TODO: lac.saturated includes speed and other checks, should be pulled out
       if undershooting and turning and lac.saturated:
         self.events.add(EventName.steerSaturated)
+
+    # The curve ahead takes hard braking to stay within the steering limit
+    if self.gwm_mk4 and self.sm.updated['modelV2']:
+      accel = get_steering_limit_accel(self.sm['modelV2'], self.sm['vehicleParameters'].roll, CS.vEgo)
+      self.sharp_curve_frames = self.sharp_curve_frames + 1 if accel < SHARP_CURVE_ACCEL else 0
+    if self.sharp_curve_frames >= SHARP_CURVE_FRAMES:
+      self.events.add(EventName.sharpCurve)
 
     # Check for FCW
     stock_long_is_braking = self.enabled and not self.CP.openpilotLongitudinalControl and CS.aEgo < -1.25

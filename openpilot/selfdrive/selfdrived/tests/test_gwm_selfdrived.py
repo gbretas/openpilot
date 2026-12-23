@@ -10,6 +10,7 @@ import openpilot.cereal.messaging as messaging
 from openpilot.common.params import Params
 from openpilot.common.realtime import DT_CTRL
 from openpilot.common.test import OpenpilotTestCase
+from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.selfdrived.events import EventName
 from openpilot.selfdrive.controls.controlsd import Controls
 from openpilot.selfdrive.selfdrived.gwm_flex import DOUBLE_PULL_FRAMES
@@ -321,6 +322,32 @@ class TestGwmFlex(OpenpilotTestCase):
           assert not s.step(200, **refused)
           assert not s.step(500)
           assert not s.mismatched
+
+  def test_a_sharp_curve_ahead_warns_in_every_mode(self):
+    def curve_ahead(s, radius):
+      # at 30 m/s, from 90 m on
+      t = ModelConstants.T_IDXS
+      s._set('modelV2', position={"t": t, "x": [30. * i for i in t]}, velocity={"x": [30.] * len(t)},
+             orientationRate={"z": [30. / radius * (i > 3.) for i in t]})
+      s.sm.updated['modelV2'] = True
+
+    for flex, op_long, gestures, _ in ((False, True, (DETENT,), None), (False, False, (DETENT,), None), *((True, *engage) for engage in self.ENGAGES)):
+      with self.subTest(flex=flex, op_long=op_long, gestures=gestures):
+        s = Selfdrived(flex=flex, op_long=op_long)
+        s.step()
+        for gesture in gestures:
+          s.step(**gesture, vEgo=30.)
+          s.step(DOUBLE_PULL_FRAMES // 2, vEgo=30.)
+        enabled = s.sd.enabled
+        for radius, frames, sharp in ((400., 100, False), (200., 3, False), (-200., 1, True), (400., 1, False)):
+          curve_ahead(s, radius)
+          assert s.step(frames, vEgo=30.) == enabled
+          assert (EventName.sharpCurve in s.sd.events.names) == sharp
+          if sharp:
+            assert (s.sent('selfdriveState').alertType == "sharpCurve/warning") == enabled
+        curve_ahead(s, 200.)
+        s.step(100, vEgo=15.)  # slow enough already
+        assert EventName.sharpCurve not in s.sd.events.names
 
   def test_controlsd_leaves_the_rest_to_the_driver(self):
     for on in (OFF, LAT, ACC, BOTH):
