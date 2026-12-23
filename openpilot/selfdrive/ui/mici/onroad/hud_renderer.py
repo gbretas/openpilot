@@ -3,6 +3,7 @@ import numpy as np
 import raylib_nb as rl
 from dataclasses import dataclass
 from openpilot.common.constants import CV
+from openpilot.selfdrive.selfdrived.mads_h6 import uses_h6_mads
 from openpilot.selfdrive.ui.mici.onroad import DIMMED_ICON_ALPHA, glow_highlight_texture
 from openpilot.selfdrive.ui.mici.onroad.confidence_ball import SHADOW_ALPHA, SHADOW_OFFSET, SHADOW_SIGMA
 from openpilot.selfdrive.ui.mici.onroad.status import StatusFade, lerp_color
@@ -93,6 +94,7 @@ class HudRenderer(Widget):
     self._set_speed_changed_time: float = 0
     self._personality = ''
     self._show_personality = False
+    self._always_show_set_speed = False
     self.speed: float = 0.0
     self.v_ego_cluster_seen: bool = False
     self._engaged: bool = False
@@ -141,6 +143,7 @@ class HudRenderer(Widget):
   def _update_state(self) -> None:
     """Update HUD state based on car state and controls state."""
     sm = ui_state.sm
+    self._always_show_set_speed = ui_state.CP is not None and uses_h6_mads(ui_state.CP)
     personality = str(sm['selfdriveState'].personality) if ui_state.received_since_started("selfdriveState") else ''
     if self._personality and personality != self._personality:
       self._set_speed_changed_time = rl.get_time()
@@ -179,7 +182,7 @@ class HudRenderer(Widget):
 
     self._torque_bar.render(rect)
 
-    if self.is_cruise_set:
+    if self.is_cruise_set or self._always_show_set_speed:
       self._draw_set_speed(rect)
 
     self._draw_model_source(rect)
@@ -238,13 +241,11 @@ class HudRenderer(Widget):
     """Draw the MAX speed indicator box."""
     visible = 0 < rl.get_time() - self._set_speed_changed_time < SET_SPEED_PERSISTENCE and self._can_draw_top_icons
     engaged = 1 - self._status.weight(UIStatus.DISENGAGED)
-    # H6 fork (h6-flex-v16): keep MAX on screen the whole time a speed is set (upstream only flashes it after a
-    # change). The cluster can't be trusted to show it, so the comma screen is where the driver reads it. The
-    # follow-distance / personality flash still takes the slot for its few seconds after a button press.
-    show_overlay = visible and self._show_personality
-    always_set = self.is_cruise_set and self._can_draw_top_icons
-    alpha = self._set_speed_alpha_filter.update((visible or always_set) and not show_overlay) * engaged
-    personality_alpha = self._personality_alpha_filter.update(show_overlay)
+    show_personality = visible and self._show_personality
+    if self._always_show_set_speed:  # H6 MK4: the cluster only shows it while engaged
+      visible, engaged = self._can_draw_top_icons, 1
+    alpha = self._set_speed_alpha_filter.update(visible and not show_personality) * engaged
+    personality_alpha = self._personality_alpha_filter.update(show_personality)
     self._set_speed_alpha = max(alpha, personality_alpha)
 
     if personality_alpha > 1e-2:
