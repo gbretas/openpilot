@@ -13,21 +13,19 @@ $Cxx.namespace("cereal");
 struct CustomReserved0 @0x81c2f05a394cf4af {
 }
 
-# H6 MK4 MADS-lite state (selfdrive/selfdrived/mads_h6.py): ACC and steering are independent, so a
-# route needs to say which one is live and why.
+# H6 MK4 engagement (selfdrive/selfdrived/mads_h6.py): steering can be engaged without ACC, so a route needs to say
+# which one is live.
 struct MadsState @0xaedffd8f31e7b55d {
-  longEnabled @0 :Bool;             # is ACC live, as MADS-lite sees it
-  overrideSource @1 :OverrideSource;
+  longEnabled @0 :Bool;             # engaged with ACC; enabled without it is steering only
   mismatch @2 :Bool;                # engaged with no panda allowing controls
   mismatchFrames @3 :UInt16;        # consecutive frames of that disagreement
 
-  # Why longitudinal is overridden. The event raised for it is `gasPressedOverride`, reused for its
-  # ET.OVERRIDE_LONGITUDINAL and empty alert -- without this field a brake-held override reads as
-  # "gas pressed" in the log, with the driver's foot nowhere near the accelerator.
-  enum OverrideSource {
-    none @0;          # not overriding
-    brake @1;         # brake or regen dropped ACC, steering kept
-    lateralOnly @2;   # the steering-only gesture (lkas) dropped or never armed ACC, the brake now up
+  overrideSourceDEPRECATED @1 :OverrideSourceDEPRECATED;
+
+  enum OverrideSourceDEPRECATED {
+    none @0;
+    brake @1;
+    lateralOnly @2;
   }
 }
 

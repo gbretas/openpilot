@@ -10,7 +10,7 @@ from openpilot.selfdrive.car.tests.gwm_cruise_sim import ButtonType, CardSim, ma
 
 
 def _lat_only_then_detent(sim, lag=2, lat_kph=30):
-  # a detent with the brake down (lkas) at lat_kph: enabled rises, longActive stays false
+  # steering only (lkas) at lat_kph: enabled rises, longActive stays false
   sim.step(lat_kph, False, False)
   assert sim.step(lat_kph, True, False) == lat_kph
   # driver accelerates by foot to 100 km/h, steering only

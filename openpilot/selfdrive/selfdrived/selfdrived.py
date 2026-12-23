@@ -256,15 +256,14 @@ class SelfdriveD:
           # body always wants to enable
           self.events.add(EventName.pcmEnable)
 
-      # Disable on rising edge of accelerator or brake. Also disable on brake when speed > 0.
-      # H6 MK4: brake/regen cancel ACC only (MADS). Stalk UP still drops both.
-      user_brake = (CS.brakePressed and (not self.CS_prev.brakePressed or not CS.standstill)) or \
-                   (CS.regenBraking and (not self.CS_prev.regenBraking or not CS.standstill))
-      user_gas = CS.gasPressed and not self.CS_prev.gasPressed and self.disengage_on_accelerator
-      if self.mads is not None:
-        self.mads.add_events(self.events, CS, self.sm['pandaStates'], self.enabled, user_gas, user_brake)
-      elif user_gas or user_brake:
+      # Disable on rising edge of accelerator or brake. Also disable on brake when speed > 0
+      if (CS.gasPressed and not self.CS_prev.gasPressed and self.disengage_on_accelerator) or \
+        (CS.brakePressed and (not self.CS_prev.brakePressed or not CS.standstill)) or \
+        (CS.regenBraking and (not self.CS_prev.regenBraking or not CS.standstill)):
         self.events.add(EventName.pedalPressed)
+
+      if self.mads is not None:
+        self.mads.add_events(self.events, CS, self.sm['pandaStates'], self.enabled)
 
       # Audible alert when stock cruise was already on at startup, since openpilot will cancel it
       if not self.startup_cruise_checked:
