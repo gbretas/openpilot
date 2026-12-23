@@ -109,7 +109,7 @@ class TogglesLayout(Widget):
 
     self._h6_autospeed = toggle_item(
       "Autospeed",
-      "openpilot decides the speed: stops at red lights, slows for curves and traffic. " +
+      "openpilot decides the speed: stops at red lights, slows for traffic and a little for curves. " +
       "Off: only the set speed and the car ahead. It does not stop at red lights or slow for curves.",
       self._params.get_bool("H6Autospeed"),
       callback=lambda state: self._params.put_bool("H6Autospeed", state, block=True),
