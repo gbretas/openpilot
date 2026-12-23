@@ -27,7 +27,7 @@ Rotas para estudo:
 - [ ] **Parada e arrancada.** Já seguem o ACC original e a `gwm-v1.0` do nGoline nos logs. Falta validar no carro: parada, espera, saída e subida.
 - [ ] **Direção abaixo de 30 km/h.** Testar um passo maior que 0,6° por quadro (`MK4_ANGLE_RATE_LOW`).
 - [ ] **Gás por velocidade.** O mapa é linear e o carro responde menos em alta. Medir no PHEV35 antes de ajustar.
-- [ ] **Modo Flex.** Faltam ler os gestos no carstate, o param `GwmEngageMode`, a flag do panda no `card.py`, o teste com o ACC original e, com a aprovação do Gustavo, o seletor na tela.
+- [ ] **Modo Flex.** Pronto no código e testado só em replay. Falta testar no carro, com o ACC do openpilot e com o original ([roteiro](../docs/VALIDACAO_PHEV35.md)).
 
 O fork segue o [checklist de port da comma](https://github.com/commaai/opendbc/blob/master/docs/CAR_PORTING_CHECKLIST.md), mesmo sem PR.
 

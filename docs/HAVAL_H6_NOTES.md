@@ -55,8 +55,29 @@ Para analisar: `openpilot/tools/cabana` com o DBC `gwm_haval_h6_mk4_generated` e
 
 Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 
-- **Padrão**, o único ligado no código hoje: o puxão até o fim do curso liga direção e ACC.
-- **Flex**, incompleto: o toque leve ligaria só a direção e o puxão até o fim, direção e ACC. Só a parte do panda está pronta. O "só direção" não foi testado com o ACC original, e o seletor na tela ainda não existe: espera a aprovação do Gustavo.
+| Gesto na alavanca, para baixo | Padrão | Flex |
+|---|---|---|
+| Toque leve, e solta | nada | só direção |
+| Puxão até o fim | direção e ACC | só ACC; se a direção já estava ligada, os dois |
+| Dois puxões até o fim em 1 s | direção e ACC | direção e ACC |
+| Puxão até o fim, segurando 0,8 s | direção e ACC | volta ao que estava ligado antes de desligar |
+
+- **Onde escolher:** no comma four, Settings → driving → **engage mode**. No comma 3X, Settings → Toggles → **Engage Mode**. Só aparece no MK4, não muda com o openpilot engatado e reinicia o openpilot se o carro estiver ligado. O carro sai no Padrão.
+- **Na tela, no Flex:** com só uma das partes ligada, o openpilot aparece como quando o motorista assume: volante branco em vez de verde no comma four, borda cinza no comma 3X.
+- **Flex com alpha longitudinal desligado:** o ACC é o original do carro. Um puxão liga só ele, com o openpilot desligado; dois ligam também a direção. O toque leve não desliga o ACC original: use o freio ou a alavanca para cima.
+- **O Flex nunca rodou num carro com este código.** Os gestos são os do Breno, mas no fork dele o freio não desligava a direção.
+
+No código: param `GwmEngageMode` (0 Padrão, 1 Flex), `mk4_stalk.py` lê os gestos, `gwm_flex.py` guarda o que está ligado e o panda confere os mesmos gestos.
+
+## Volante: quando o motorista assume
+
+A EPS segura o ângulo pedido e não tem limite de força, então o openpilot solta o pedido quando o motorista gira o volante (`mk4_lat_latch.py`). Ele continua engatado.
+
+- **Solta:** torque acima de 130 por 0,1 s, ou acima de 170 na hora.
+- **Volta a esterçar:** pelo menos 1 s depois, com o volante a menos de 30° do centro e quase parado. Depois de assumir numa curva longa ou rotatória, ele só volta quando o volante endireita.
+- **Troca de faixa:** com a seta ligada, o empurrão para o lado dela inicia a troca e não conta como assumir, até 220.
+
+De onde vêm os números: replay de 16 viagens do Marco, 238 min engatado. A espera fixa de 1 s devolvia o volante no meio da curva 141 vezes; com as regras acima, nenhuma.
 
 ## Painel e avisos
 
@@ -81,4 +102,4 @@ Os modos só mudam como se **liga**, sempre em D e com o carro andando:
 - **AEB:** com o ACC do openpilot habilitado, o 0x143 da câmera não chega ao carro, nem com o openpilot desligado. Se a frenagem automática de emergência usar essa mensagem, ela não funciona. Nenhum log tem um acionamento para confirmar.
 - **Curva fechada abaixo de 30 km/h:** o limite de 0,6° por quadro (30°/s) segura o comando. É o primeiro ajuste a testar no carro; Breno e nGoline usam 2° ou mais.
 - **Subida:** na arrancada o freio solta de uma vez, como no ACC original, e o carro pode recuar um pouco.
-- **Alertas silenciados no MK4:** engatar e desligar pela alavanca e "Turn Exceeds Steering Limit" aparecem na tela, sem som.
+- **Atraso na partida:** a consulta de firmware sem resposta leva uns 9 s, e só depois o carro é reconhecido.

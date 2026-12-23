@@ -82,6 +82,18 @@ Ligue **alpha longitudinal**. O próprio openpilot avisa que isso pode desligar 
 - **Critério de saída:** acelerações e frenagens previsíveis, sem trancos entre gás, regeneração e freio, velocidade real perto da pedida, nenhum "Cruise Fault". No para e anda: 20 paradas sem avançar, sem freio de estacionamento inesperado e com arrancada suave.
 - **Pare se:** o carro acelerar sem pedido, frear forte sem motivo, demorar a frear atrás de outro ou acusar falha do ACC. Ajuste com as rotas do PHEV35, não no chute.
 
+## Etapa 3b: modo Flex (opcional)
+
+Faça as etapas 2 e 3 inteiras no **Padrão** antes. Depois troque para **Flex** ([onde fica](HAVAL_H6_NOTES.md#ligar-e-desligar)) e volte ao local da etapa 2:
+
+1. Com o freio pressionado, faça cada gesto da tabela das notas, 5 vezes: nada pode ligar.
+2. Toque leve: só a direção liga. Pise no **freio**: ela tem de soltar. 10 vezes. Repita com o toque para cima.
+3. Um puxão até o fim: só o ACC liga, o volante é seu. Pise no freio. 10 vezes.
+4. Dois puxões em 1 s: os dois ligam. Freio e toque para cima, 10 vezes cada.
+
+- **Critério de saída:** cada gesto liga só o que a tabela diz, e freio e toque para cima desligam tudo em 100% das vezes.
+- **Pare se:** a direção continuar ativa depois do freio, ou ligar algo diferente do gesto. Volte para o Padrão.
+
 ## Etapa 4: viagem
 
 Rodovia, de dia, tempo bom, com parada a cada hora para anotar o que aconteceu.
@@ -97,4 +109,5 @@ Rodovia, de dia, tempo bom, com parada a cada hora para anotar o que aconteceu.
 | 1 | | | | |
 | 2 | | | | |
 | 3 | | | | |
+| 3b | | | | |
 | 4 | | | | |
