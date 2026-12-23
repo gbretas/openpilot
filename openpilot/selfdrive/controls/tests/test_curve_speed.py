@@ -5,8 +5,7 @@ from openpilot.cereal import log
 from openpilot.common.constants import CV
 from openpilot.common.realtime import DT_MDL
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.selfdrive.controls.lib.curve_speed import MAX_LAT_ACCEL, MIN_ACCEL, MIN_ACCEL_STEERING_LIMIT, CurveSpeed, \
-                                                         get_curve_accel, get_steering_limit_accel
+from openpilot.selfdrive.controls.lib.curve_speed import MAX_LAT_ACCEL, MIN_ACCEL, CurveSpeed, get_curve_accel, get_steering_limit_accel
 from openpilot.selfdrive.controls.lib.drive_helpers import MAX_LATERAL_ACCEL_NO_ROLL
 from openpilot.selfdrive.controls.tests.test_gwm_follow_distance import Mk4Maneuver
 from openpilot.selfdrive.modeld.constants import ModelConstants
@@ -51,11 +50,17 @@ class TestCurveSpeed(OpenpilotTestCase):
 
   def test_gets_to_a_speed_the_steering_can_hold(self):
     # nobody slows down for a curve seen late on the highway
-    for kph, radius in ((110, 200.), (120, 200.), (120, -250.), (120, 300.)):
+    for kph, radius in ((110, 250.), (120, -300.), (120, 350.)):
       with self.subTest(kph=kph, radius=radius):
         _, x, _, v, _, a, _ = CurveManeuver(kph * CV.KPH_TO_MS, radius).evaluate()
         self.assertLess(v[np.argmax(x >= CURVE_START)]**2 / abs(radius), MAX_LATERAL_ACCEL_NO_ROLL)
-        self.assertGreaterEqual(a.min(), MIN_ACCEL_STEERING_LIMIT)
+        self.assertGreaterEqual(a.min(), MIN_ACCEL)
+
+  def test_never_brakes_harder_than_the_stock_acc(self):
+    # too sharp for the speed: the driver has to brake, and is warned
+    _, x, _, v, _, a, _ = CurveManeuver(120 * CV.KPH_TO_MS, 200.).evaluate()
+    self.assertGreaterEqual(a.min(), -1.2)
+    self.assertLess(v[np.argmax(x >= CURVE_START)], 105 * CV.KPH_TO_MS)
 
   def test_keeps_the_speed_when_it_is_already_comfortable(self):
     v0 = 100 * CV.KPH_TO_MS

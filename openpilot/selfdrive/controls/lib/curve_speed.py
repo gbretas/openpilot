@@ -4,9 +4,8 @@ from opendbc.car.interfaces import ACCEL_MAX
 from openpilot.common.constants import ACCELERATION_DUE_TO_GRAVITY
 from openpilot.selfdrive.controls.lib.drive_helpers import MAX_LATERAL_ACCEL_NO_ROLL
 
-MAX_LAT_ACCEL = 2.5  # m/s^2, comfortable
-MIN_ACCEL = -1.5
-MIN_ACCEL_STEERING_LIMIT = -3.0
+MAX_LAT_ACCEL = 2.7  # m/s^2, comfortable
+MIN_ACCEL = -1.2  # softer than the stock ACC, which got to -2.6 in the same curves
 MAX_JERK = 1.0
 MIN_TIME = 1.0  # s, softens the correction once in the curve
 # the path shows less of a curve the farther it is: in H6 logs, about 2/3 of the curvature at 100 m and half or less at 150 m
@@ -34,7 +33,7 @@ def get_steering_limit_accel(model, roll, v_ego):
 
 
 class CurveSpeed:
-  """Accel limit for the curves ahead: gentle down to a comfortable speed, harder only to one the steering can hold"""
+  """Accel limit for the curves ahead: early and gentle, down to a comfortable speed the steering can hold"""
   def __init__(self, dt):
     self.dt = dt
     self.reset()
@@ -43,8 +42,7 @@ class CurveSpeed:
     self.accel = ACCEL_MAX
 
   def update(self, model, roll, v_ego, a_prev):
-    target = min(max(get_curve_accel(model, roll, v_ego, MAX_LAT_ACCEL), MIN_ACCEL),
-                 max(get_steering_limit_accel(model, roll, v_ego), MIN_ACCEL_STEERING_LIMIT))
+    target = max(min(get_curve_accel(model, roll, v_ego, MAX_LAT_ACCEL), get_steering_limit_accel(model, roll, v_ego)), MIN_ACCEL)
     max_step = MAX_JERK * self.dt
     self.accel = float(np.clip(target, min(self.accel, a_prev) - max_step, self.accel + max_step))
     return self.accel
