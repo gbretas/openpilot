@@ -88,7 +88,8 @@ Ligue **alpha longitudinal**. O próprio openpilot avisa que isso pode desligar 
 1. No local da etapa 2, repita os testes de freio e de toque para cima, agora também com o ACC acelerando e freando.
 2. Sem carro à frente: manter 40, 60 e 80 km/h, subir e descer a velocidade. O painel tem de mostrar a mesma velocidade da tela do comma.
 3. Trânsito leve, com 4 traços de distância: seguir um carro em velocidade constante e em reduções suaves. Se ele for parar, assuma. Depois passe por 3, 2 e 1 traço: o espaço tem de diminuir a cada um.
-4. **Para e anda só no fim**, depois da revisão de parada e arrancada (ver [pendências](../pendencias/ideias.md)).
+4. **Carro da frente saindo da faixa**, com um carro combinado, a 60 km/h e em cada estilo (**driving personality**): ele troca de faixa e o seu só pode acelerar [depois da espera](HAVAL_H6_NOTES.md#carro-da-frente-saindo-da-faixa). Repita com ele voltando no meio: o seu tem de seguir atrás, sem arrancar nem frear forte. Pé pronto para frear.
+5. **Para e anda só no fim**, depois da revisão de parada e arrancada (ver [pendências](../pendencias/ideias.md)).
 
 - **Critério de saída:** acelerações e frenagens previsíveis, sem trancos entre gás, regeneração e freio, velocidade real perto da pedida, nenhum "Take Control of the Pedals" nem "Cruise Fault". No para e anda: 20 paradas sem avançar, sem freio de estacionamento inesperado e com arrancada suave.
 - **Pare se:** o carro acelerar sem pedido, frear forte sem motivo, demorar a frear atrás de outro ou acusar falha do ACC. Ajuste com as rotas do PHEV35, não no chute.

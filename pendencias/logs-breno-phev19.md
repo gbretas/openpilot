@@ -303,6 +303,42 @@ O 0x2AB traz a distância até o carro da frente: 12 bits a partir do bit mais a
 - Base: 35, 54 e 51 s com 1 traço; 5, 23 e 24 s com 2. Com 3 e 4 traços o ACC original nunca foi usado.
 - A 60 km/h, o nosso 1 traço fica a 26 m e o 3 a 34 m. Parado, ficamos a uns 5 m.
 
+### Carro da frente saindo da faixa
+
+A pergunta era se o openpilot larga cedo o carro que está saindo e acelera em cima dele. **Sim.** Para saber quando o carro saiu de verdade, serviu a distância do ACC original (acima): ela aparece em 97 a 99% do tempo em que a câmera vê um carro. 6,4 h andando atrás de alguém, até 50 m, sem seta nem troca nossa.
+
+| A câmera largou e o ACC original ainda via o carro | Vezes | Por mais quanto tempo (mediana / 90% / máx) |
+|---|---|---|
+| Ele saiu mesmo | 123 | 0,95 / 2,05 / 6,7 s |
+| A câmera voltou a ver o mesmo carro | 86 | 0,95 / 2,95 / 5,5 s |
+
+- **Onde ele estava:** só 0,4 a 1,3 m fora do centro. Para sair inteiro precisa de uns 2,6 m. A câmera some com ele ou escorrega para o próximo: numa vez, a 41 km/h, a distância foi de 8 a 44 m em 1 s e o carro acelerou até 49 km/h.
+- **A posição lateral não serve de gatilho:** no instante da largada ela não diz quanto falta para ele sair (correlação de -0,08). Por isso a regra usa tempo.
+- **O que o carro do Breno fez,** com o fork dele no acelerador: das 74 largadas, em 16 acelerou e depois passou de -1 m/s² freando; em 3, de -2.
+
+**O nosso planejador, em simulação,** nas 288 largadas (117 saíram depois, 82 voltaram, 89 já tinham saído), com a velocidade escolhida 29 km/h acima. Conta quem passou de 0,3 m/s² e, nos 5 s seguintes, freou além do valor:
+
+| Autospeed desligado | Pico de aceleração (mediana / 90%) | Além de -1 | Além de -2 | Além de -3 |
+|---|---|---|---|---|
+| Aggressive, antes → agora | 2,0 / 2,0 → 0,6 / 1,7 | 54 → 39 | 28 → 18 | 16 → 8 |
+| Standard | 1,8 / 2,0 → 0,4 / 1,2 | 50 → 29 | 21 → 8 | 9 → 0 |
+| Relaxed | 1,6 / 2,0 → 0,2 / 1,0 | 46 → 22 | 20 → 6 | 7 → 0 |
+
+| Autospeed ligado | Pico de aceleração (mediana / 90%) | Além de -1 | Além de -2 | Além de -3 |
+|---|---|---|---|---|
+| Aggressive, antes → agora | 0,2 / 1,1 → 0,2 / 1,0 | 12 → 10 | 4 → 3 | 1 → 0 |
+| Standard | 0,2 / 1,0 → 0,1 / 0,8 | 9 → 6 | 4 → 1 | 1 → 0 |
+| Relaxed | 0,2 / 0,8 → 0 / 0,6 | 8 → 4 | 4 → 0 | 0 → 0 |
+
+**Falsos positivos,** em todos os logs, em janelas de 10 s (7,4 h acima de 11 km/h, Standard, autospeed desligado): 89 esperas por hora, 54 delas seguraram o acelerador por mais de 0,2 s, no total 2,6% do tempo. Nenhuma janela teve freada pior que antes e 15 tiveram melhor. Em curva, com o carro seguido fora da nossa faixa: 31 vezes, só acelerando mais tarde.
+
+**O que não valeu a pena:**
+
+- **Usar a distância do ACC original para saber quando ele saiu:** mesma contagem de freadas.
+- **Manter o carro largado como se ainda estivesse ali:** freou a mais em 74 das 288 vezes.
+
+Limite da simulação: o carro da frente faz o que fez no log, sem reagir ao nosso, e os modelos dos logs são mais antigos que o deste branch.
+
 ### Ponto cego (0x16F)
 
 O radar traseiro informa os dois lados no byte 10. 762 de 764 segmentos, 12,5 h:

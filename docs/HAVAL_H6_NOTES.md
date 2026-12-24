@@ -85,11 +85,47 @@ São dois ajustes separados, como no fork do Breno:
 | A 60 km/h, em simulação | 26 m | 29 m | 34 m | 40 m |
 
 - **Distância:** botões de distância do volante. O openpilot segue os traços do painel, que o carro guarda de uma viagem para outra. Com o ACC desligado, os botões não mudam nada.
-- **Estilo:** Settings → **driving personality**. Muda só a reação: Relaxed é o mais suave, Aggressive acelera e reage mais forte. Para seguir colado sem arrancada brusca: 1 traço com Standard ou Relaxed.
+- **Estilo:** Settings → **driving personality**. Muda só a reação: Relaxed é o mais suave, Aggressive acelera e reage mais forte. Muda também a espera quando [o carro da frente sai da faixa](#carro-da-frente-saindo-da-faixa). Para seguir colado sem arrancada brusca: 1 traço com Standard ou Relaxed.
 - **Confira o estilo ao atualizar.** Antes, os botões do volante trocavam o estilo: quem usava 1 traço ficou com Aggressive gravado no comma.
 - Parado, fica a uns 5 m do carro da frente.
 
 No código: `distance_sync_events` (`interface.py`), `gwmState.followDistance` e `GWM_MK4_T_FOLLOW` (`longitudinal_planner.py`). `STOP_DISTANCE` e `COMFORT_BRAKE` (`long_mpc.py`) mudaram para todos os carros deste branch.
+
+## Carro da frente saindo da faixa
+
+**O openpilot espera o carro terminar de sair antes de acelerar, e acelera aos poucos.** A câmera larga o carro da frente cedo, com ele ainda saindo; antes, o openpilot acelerava na hora.
+
+Quem escolhe é o estilo (**driving personality**), porque é ele que muda a reação. Os traços do volante continuam só com a distância:
+
+| | Aggressive | Standard | Relaxed |
+|---|---|---|---|
+| Espera sem acelerar mais | 1,0 s | 1,5 s | 2,5 s |
+| Dos carros largados cedo que saíram, já tinham saído inteiros ao fim da espera | 52% | 76% | 94% |
+| Depois, a aceleração sobe | 1,5 m/s³ | 1,0 m/s³ | 0,6 m/s³ |
+| Passa de 1 m/s², em simulação | 1,7 s | 2,5 s | 4,3 s |
+
+- **Ele volta para a sua faixa:** o openpilot o segue assim que a câmera o vê de novo, ainda perto da mesma velocidade.
+- **A espera só segura o acelerador.** Nunca freia nem segura uma freada. O freio continua igual e desliga tudo.
+- **Se já estava acelerando** atrás do carro, mantém a mesma aceleração durante a espera.
+- **Parado,** continua com o freio até o fim da espera, para não recuar na subida.
+- **Com a seta ligada ou trocando de faixa, não espera:** a ultrapassagem não fica lenta.
+- **Não vale para** carro que a câmera seguiu por 1 s ou menos, nem para um que entra na sua frente.
+
+**Acelerar e logo depois frear forte**, nas mesmas 288 vezes em que a câmera largou o carro da frente, em simulação com os logs do PHEV19 e o autospeed desligado:
+
+| | Aggressive | Standard | Relaxed |
+|---|---|---|---|
+| Freada além de -2 m/s², antes → agora | 28 → 18 | 21 → 8 | 20 → 6 |
+| Além de -3 m/s² | 16 → 8 | 9 → 0 | 7 → 0 |
+
+As que sobram são quase todas atrás de carro que estava mesmo parando. Com o autospeed ligado eram 4 em cada estilo; agora são 3, 1 e 0.
+
+- **O que custa:** quando o carro saiu mesmo, 4 s depois você está uns 6, 9 e 14 km/h mais lento que antes (Aggressive, Standard, Relaxed; autospeed desligado).
+- **Curva:** às vezes a câmera segue um carro da faixa ao lado. Quando o larga, o openpilot demora de 2 a 4 s para acelerar, umas 4 vezes por hora. Não freia por isso.
+- **Só a câmera decide.** A distância que o ACC original calcula (0x2AB) não é usada: nos logs quase não melhorou o resultado, e ninguém sabe ainda se ela existe igual no PHEV35.
+- Nunca rodou num carro. As medidas: [logs do Breno](../pendencias/logs-breno-phev19.md#carro-da-frente-saindo-da-faixa).
+
+No código: `lead_exit.py`, mais um limite de aceleração em `longitudinal_planner.py`.
 
 ## Autospeed
 

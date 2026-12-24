@@ -2,6 +2,7 @@
 import numpy as np
 
 import openpilot.cereal.messaging as messaging
+from openpilot.cereal import log
 from opendbc.car.gwm.values import CAR as GWM
 from opendbc.car.interfaces import ACCEL_MIN, ACCEL_MAX
 from openpilot.common.constants import CV
@@ -10,6 +11,7 @@ from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.modeld.constants import ModelConstants
 from openpilot.selfdrive.controls.lib.accel_boost import AccelBoost
 from openpilot.selfdrive.controls.lib.curve_speed import CurveSpeed
+from openpilot.selfdrive.controls.lib.lead_exit import LeadExit
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
@@ -22,6 +24,7 @@ J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
 A_FORCE_DECEL_MIN = -1.2  # unresponsive driver, soft disable
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
+LaneChangeState = log.LaneChangeState
 GWM_MK4_T_FOLLOW = (1.25, 1.45, 1.75, 2.1)  # s, by the bars on the cluster
 
 
@@ -41,6 +44,7 @@ class LongitudinalPlanner:
     self.dt = dt
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
+    self.lead_exit = LeadExit(dt)
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a
@@ -75,6 +79,10 @@ class LongitudinalPlanner:
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
+
+    # changing lanes, the car ahead is the one left behind
+    if reset_state or sm['modelV2'].meta.laneChangeState != LaneChangeState.off or sm['carState'].leftBlinker or sm['carState'].rightBlinker:
+      self.lead_exit.reset()
 
     # Prevent divergence, smooth in current v_ego
     self.v_desired_filter.x = max(0.0, self.v_desired_filter.update(v_ego))
@@ -113,6 +121,7 @@ class LongitudinalPlanner:
                                               action_t=action_t)
     output_should_stop_mpc = should_stop(v_ego, output_a_target_mpc)
     curve_accel = self.curve_speed.update(sm['modelV2'], sm['vehicleParameters'].roll, v_ego, self.output_a_target)
+    lead_exit_accel = self.lead_exit.update(sm['radarState'].leadOne, self.output_a_target, personality)
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
     self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, self.output_a_target, self.dt, a_cruise_min)
@@ -122,7 +131,8 @@ class LongitudinalPlanner:
     output_a_target_e2e = min(output_a_target_e2e, curve_accel)
 
     candidates = [(output_a_target_mpc, self.mpc.source, output_should_stop_mpc),
-                  (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop)]
+                  (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
+                  (lead_exit_accel, LongitudinalPlanSource.lead0, should_stop(v_ego, lead_exit_accel))]
     if autospeed:
       candidates.append((output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e))
 
