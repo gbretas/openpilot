@@ -340,6 +340,33 @@ A pergunta era se o openpilot larga cedo o carro que está saindo e acelera em c
 
 Limite da simulação: o carro da frente faz o que fez no log, sem reagir ao nosso, e os modelos dos logs são mais antigos que o deste branch.
 
+### Aggressive mais forte
+
+O [reforço](../docs/HAVAL_H6_NOTES.md#o-quanto-cada-estilo-acelera) proporcional do Aggressive foi de 20% para 40%, com subida limitada a 0,5 m/s³. Tudo em simulação com o nosso planejador e o autospeed ligado.
+
+**Aceleração média pedida, estrada livre.** O modelo pede o que pediu nos logs em cada faixa: o percentil 90 (arrancada normal) e o 99 (as mais fortes).
+
+| km/h | 0-18 | 18-36 | 36-54 | 54-72 | 72-90 | 90-100 | 0 a 100 |
+|---|---|---|---|---|---|---|---|
+| Normal, antes → agora | 1,27 → 1,39 | 1,45 → 1,64 | 1,11 → 1,25 | 0,86 → 0,96 | 0,72 → 0,79 | 0,63 → 0,69 | 29,0 → 26,3 s |
+| Mais fortes | 1,61 → 1,61 | 2,00 → 2,00 | 1,87 → 1,99 | 1,46 → 1,65 | 1,15 → 1,29 | 0,85 → 0,95 | 19,3 → 18,0 s |
+
+Standard faz 37,3 e 22,7 s; Relaxed, 53,2 e 28,7 s. Com o autospeed desligado são 14,5 s em qualquer estilo.
+
+**Em malha fechada sobre os logs** (288 largadas do carro da frente e 2.457 janelas de 10 s, 7,4 h):
+
+| Aggressive | Antes | Agora |
+|---|---|---|
+| Largadas: acelerou e depois freou além de -1 / -2 / -3 m/s² | 10 / 3 / 0 | 10 / 3 / 0 |
+| Janelas com freada além de -1 / -2 / -3 m/s² | 580 / 108 / 13 | 583 / 109 / 16 |
+| Subidas de aceleração acima de 1,5 / 2 / 3 m/s³, por hora | 22,4 / 4,5 / 1,5 | 26,0 / 4,7 / 1,5 |
+| Velocidade no ponto mais fechado da curva | | +0,07 km/h em média, +2,1 no pior caso |
+
+- Uma das 2.457 janelas passou a frear mais de 0,3 m/s² mais forte.
+- Standard e Relaxed: 2.060 cenas cada, nenhuma diferença.
+- **Ao engatar ou soltar o pedal já acelerando,** o Aggressive agora começa mais suave que antes, por uns 0,5 s, e passa à frente em seguida.
+- **O que não valeu a pena:** subir a parte fixa. Com 0,4 e 30% o ganho é parecido, mas mais freadas leves do modelo viram aceleração (de 1,3% para 1,7% do tempo).
+
 ### Ponto cego (0x16F)
 
 O radar traseiro informa os dois lados no byte 10. 762 de 764 segmentos, 12,5 h:

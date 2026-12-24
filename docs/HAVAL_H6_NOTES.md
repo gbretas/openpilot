@@ -91,6 +91,25 @@ São dois ajustes separados, como no fork do Breno:
 
 No código: `distance_sync_events` (`interface.py`), `gwmState.followDistance` e `GWM_MK4_T_FOLLOW` (`longitudinal_planner.py`). `STOP_DISTANCE` e `COMFORT_BRAKE` (`long_mpc.py`) mudaram para todos os carros deste branch.
 
+### O quanto cada estilo acelera
+
+Com estrada livre e o [autospeed](#autospeed) ligado, o openpilot soma um reforço à aceleração que o modelo pede:
+
+| | Aggressive | Standard | Relaxed |
+|---|---|---|---|
+| Parte fixa | 0,3 m/s² | 0,15 m/s² | 0 |
+| Parte proporcional | 40% (era 20%) | 10% | 0 |
+| O modelo pede 1,0 m/s²; o carro recebe | 1,7 m/s² (era 1,5) | 1,25 m/s² | 1,0 m/s² |
+
+- **Só o Aggressive mudou.** Os 40% são o maior valor que achamos publicado num fork (opção mais forte do StarPilot). Standard e Relaxed são os do openpilot.
+- **Entra aos poucos, sai na hora:** no Aggressive o reforço sobe no máximo 0,5 m/s³. Some quando o plano do modelo desacelera ou chega uma curva.
+- **O teto continua em 2,0 m/s²,** no planejador e no panda.
+- **Com o modelo freando, o reforço é o mesmo de antes:** só a parte fixa.
+- **Com o autospeed desligado nada disso vale:** os três estilos já vão a 2,0 m/s² em estrada livre.
+- Vale para todos os carros deste branch e nunca rodou num carro. As medidas: [logs do Breno](../pendencias/logs-breno-phev19.md#aggressive-mais-forte).
+
+No código: `accel_boost.py`.
+
 ## Carro da frente saindo da faixa
 
 **O openpilot espera o carro terminar de sair antes de acelerar, e acelera aos poucos.** A câmera larga o carro da frente cedo, com ele ainda saindo; antes, o openpilot acelerava na hora.
