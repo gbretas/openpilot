@@ -42,7 +42,7 @@ Rotas para estudo:
 - [ ] **Direção recusada com a mão leve no volante.** Se a EPS para de obedecer com torque entre 80 e 130, o openpilot fica engatado sem esterçar e sem avisar, porque trata a mão como motorista no comando (`interface.py`, `mk4_rearm.py`). Opção: avisar depois de 5 s, mesmo com a mão. Decidir, porque cria um aviso novo para quem dirige segurando o volante.
 - [ ] **Aviso de que o motorista assumiu.** Depois de assumir numa curva, nada na tela diz que o openpilot só volta a esterçar com o volante a menos de 30°.
 - [ ] **Parada longa e freio de estacionamento.** O openpilot repõe o `SPEED_REAL` que a câmera zera quando desiste de segurar o carro. Se o carro usa esse zero para puxar o freio de estacionamento, ele deixa de puxar. Ver no PHEV35 antes de mudar.
-- [ ] **`BRAKE_GAS_STATE` no panda.** O panda limita freio e gás, mas não confere os dois campos de estado do 0x143, que ligam a regeneração.
+- [ ] **Segunda velocidade no panda.** Tesla e Rivian comparam duas fontes e cortam com mais de 2 m/s de diferença. No PHEV19 o 0x103 serviria ([números](logs-breno-phev19.md#o-que-o-panda-passou-a-conferir)). Falta ver num log do PHEV35 se ele existe e se bate com as rodas: exigido sem isso, pode impedir o engate.
 - [ ] **Modo Flex.** Pronto no código e testado só em replay. Falta testar no carro, com o ACC do openpilot e com o original ([roteiro](../docs/VALIDACAO_PHEV35.md)).
 
 O fork segue o [checklist de port da comma](https://github.com/commaai/opendbc/blob/master/docs/CAR_PORTING_CHECKLIST.md), mesmo sem PR.

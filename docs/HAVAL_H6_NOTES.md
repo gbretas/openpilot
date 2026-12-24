@@ -236,7 +236,11 @@ Se a luz acender **no meio da troca**, o openpilot cancela:
 - **CRC e contador** de tudo que ele usa do carro, incluindo as rodas traseiras, cujo contador tem de andar junto com o das dianteiras. A exceção é o freio 0x120 do MK4, que não tem nenhum dos dois: por isso o panda também lê o freio no 0xB5, que tem.
 - **Freio e gás no MK4:** solto é `BRAKE_CMD` -41 e o panda aceita até 66 contagens a partir daí. Sem gás é `GAS_CMD` 0, e o máximo é 3192 (2 m/s² no PHEV19).
 - **Nunca juntos:** gás só com `BRAKE_OR_GAS_REQ` 12; freio só com 13 ou 25 (segurar parado). Desligado, só passa o quadro ocioso.
+- **Tração ou regeneração no MK4:** com gás ou freio pedido, `BRAKE_GAS_STATE` e `BRAKE_GAS_STATE_2` só passam nos dois pares que a câmera usa.
+- **Modos de direção:** os limites são os mesmos em todos. O modo muda como o openpilot chega lá, nunca o máximo.
 - **Direção:** até 360°, com passo e aceleração lateral limitados pela velocidade.
+- **Mão no volante no MK4:** com mais de 2,2 Nm para o mesmo lado por 0,12 s, o panda bloqueia o comando de direção, mesmo que o openpilot insista. O openpilot solta antes: 1,3 Nm por 0,1 s ou 1,7 Nm na hora (2,2 Nm a favor de uma troca de faixa).
+- **O que não limita, como as outras marcas:** a rapidez com que gás e freio mudam. Quem suaviza é o openpilot.
 - **Marcha:** o panda não confere, como nas outras marcas. Quem exige D é o openpilot.
 
 `safetyParam`: `LONG_CONTROL` 1, `MK4` 2, `FLEX_ENGAGE` 4 (`GwmSafetyFlags`).

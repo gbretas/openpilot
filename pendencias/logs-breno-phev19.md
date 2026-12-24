@@ -70,6 +70,7 @@ Todos os CRCs bateram em 100% dos frames. Poly 0x1D, primeiro byte do bloco sobr
 | 0x2AB | 8: 25, 16: 40, 24: A7, 32: 69, 40: 0C, 48: 4D (este bloco sem contador) | 451.190 |
 | 0x23D | 8: 51, 16: 66, 24: 03, 32: AC | 902.378 |
 | 0x137 | 24: 70 (cobre `BRAKE_PRESSURE`) | 2.256.159 |
+| 0x103 | 24: 52 | 2.256.081 |
 
 - O byte 15 é contador válido no 0x60 e no 0x147.
 - **0x120: sem CRC e sem contador.** Só existem dois conteúdos em 2,26 M de frames: `00 02 00…` solto e `00 0A 00…` pressionado. O "xor que muda" era o CRC desses dois conteúdos.
@@ -362,6 +363,12 @@ O radar traseiro informa os dois lados no byte 10. 762 de 764 segmentos, 12,5 h:
 - **Trocas interrompidas:** em 4 a direção foi desligada no meio, e o modelo ainda queria trocar (probabilidade de 0,66 a 1,0). Ele guarda o pedido por 6,6 s, por isso agora a memória é apagada.
 - **O radar não antecipa:** os campos de alvo só têm valor com a luz já acesa.
 - **Não dá para conferir:** a luz do retrovisor. Não há vídeo nem outra mensagem com ela.
+
+### O que o panda passou a conferir
+
+- **Mão no volante (0x147):** em 4,2 h com o fork esterçando, o torque passou de 1,7 Nm 529 vezes e de 2,2 Nm 63 vezes, nunca por mais de 2 leituras seguidas (40 ms), porque o fork soltou. O panda só bloqueia com 6 leituras acima de 2,2 Nm para o mesmo lado: nenhuma vez aqui. Em toda a condução, isso aconteceu 7 vezes, todas com a direção solta.
+- **Estados do 0x143:** com pedido 12, 13 ou 25, a câmera só usou dois pares: `0x80000`/`0x1FFFE` (tração) e `0`/`0x1FFFC` (regeneração), em 859 mil frames.
+- **Velocidade do painel (0x103), não usada:** ficou a menos de 2 m/s da média das rodas em todos os 2,26 M de frames, menos um. Parado, marca 1 km/h. Entre 90 e 126 km/h, 0,46 m/s abaixo das rodas (mediana).
 
 ## 9. PHEV19 × PHEV35: conferir com rotas do PHEV35
 

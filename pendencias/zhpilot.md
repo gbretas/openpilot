@@ -20,7 +20,7 @@ O CRC do 0xB5 (xor 0xFB) e o freio dentro dele são achados nossos: o fork não 
 | O quê | Por quê |
 |---|---|
 | Marcha na safety (0x221) | Nenhuma marca do opendbc faz isso, o openpilot já exige D, e uma mensagem obrigatória a mais pode impedir o engate num PHEV35 que nunca foi medido |
-| Contador do 0x60 e do 0x147 na safety | O panda do MK4 não usa essas mensagens |
+| Contador do 0x60 na safety | O panda do MK4 não usa essa mensagem. O do 0x147 ele confere |
 | MK4 da `release-tizi-staging` | Ignora CRC e contador, engata sem checar o freio e o toque para cima não encerra |
 | Monitoramento do motorista neutro (`ZHPILOT_NO_DM`) | Afrouxa a segurança |
 | Contador até 15 | Errado: vai até 14. No 0xC7, 59.742 de 896.883 pares falhariam |
